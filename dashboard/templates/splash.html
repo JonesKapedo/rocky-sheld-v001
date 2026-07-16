@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Initializing{% endblock %}
+{% block body %}
+<div class="splash-screen" id="splash">
+  <!-- Scanline overlay -->
+  <div class="scanlines"></div>
+
+  <!-- Animated grid background -->
+  <div class="grid-bg"></div>
+
+  <!-- Main content -->
+  <div class="splash-content">
+    <!-- Shield SVG icon -->
+    <div class="shield-wrap">
+      <svg class="shield-svg" viewBox="0 0 120 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Outer shield path -->
+        <path class="shield-outer" d="M60 6 L108 28 L108 72 Q108 112 60 134 Q12 112 12 72 L12 28 Z"
+              stroke="#00ff88" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+        <!-- Inner shield path -->
+        <path class="shield-inner" d="M60 18 L96 36 L96 72 Q96 104 60 122 Q24 104 24 72 L24 36 Z"
+              stroke="#00ff88" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.35"/>
+        <!-- Horizontal accent lines -->
+        <line class="shield-line" x1="30" y1="68" x2="90" y2="68" stroke="#00ff88" stroke-width="0.8" opacity="0.4"/>
+        <line class="shield-line" x1="36" y1="82" x2="84" y2="82" stroke="#00ff88" stroke-width="0.8" opacity="0.4"/>
+        <!-- Center R monogram -->
+        <text class="shield-letter" x="60" y="84" text-anchor="middle"
+              font-family="Orbitron, sans-serif" font-size="36" font-weight="900"
+              fill="#00ff88">R</text>
+        <!-- Corner dots -->
+        <circle cx="60" cy="14" r="2" fill="#00ff88" opacity="0.6"/>
+        <circle cx="104" cy="30" r="1.5" fill="#00ff88" opacity="0.6"/>
+        <circle cx="16" cy="30" r="1.5" fill="#00ff88" opacity="0.6"/>
+      </svg>
+      <!-- Glow ring -->
+      <div class="shield-glow"></div>
+    </div>
+
+    <!-- Tool name -->
+    <div class="splash-title">
+      <span class="letter" data-char="R">R</span><span
+            class="letter" data-char="O">O</span><span
+            class="letter" data-char="C">C</span><span
+            class="letter" data-char="K">K</span><span
+            class="letter" data-char="Y">Y</span>
+      <span class="splash-space"> </span>
+      <span class="letter accent2" data-char="S">S</span><span
+            class="letter accent2" data-char="H">H</span><span
+            class="letter accent2" data-char="I">I</span><span
+            class="letter accent2" data-char="E">E</span><span
+            class="letter accent2" data-char="L">L</span><span
+            class="letter accent2" data-char="D">D</span>
+    </div>
+
+    <!-- Tagline -->
+    <div class="splash-tagline" id="tagline">
+      <span class="tag-bracket">[</span>
+      Cross-Platform Security Monitor
+      <span class="tag-bracket">]</span>
+    </div>
+
+    <!-- Version badge -->
+    <div class="splash-version" id="splashVersion">v3.0</div>
+
+    <!-- Boot sequence log -->
+    <div class="boot-log" id="bootLog">
+      <div class="boot-line" id="b1">Initializing security core...</div>
+      <div class="boot-line" id="b2">Loading threat database...</div>
+      <div class="boot-line" id="b3">Establishing secure session...</div>
+      <div class="boot-line ok" id="b4">System ready.</div>
+    </div>
+
+    <!-- Progress bar -->
+    <div class="splash-progress-wrap">
+      <div class="splash-progress" id="progressBar"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+/* ── Splash-only styles ── */
+.splash-screen {
+  position: fixed; inset: 0;
+  background: #050510;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  opacity: 1; transition: opacity 0.6s ease;
+}
+.splash-screen.fade-out { opacity: 0; }
+
+.grid-bg {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,255,136,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,136,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  animation: gridPulse 4s ease-in-out infinite;
+}
+@keyframes gridPulse { 0%,100%{opacity:.5} 50%{opacity:1} }
+
+.scanlines {
+  position: absolute; inset: 0; pointer-events: none; z-index: 10;
+  background: repeating-linear-gradient(0deg,
+    transparent, transparent 2px,
+    rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+}
+
+.splash-content {
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  z-index: 5;
+}
+
+/* Shield */
+.shield-wrap { position: relative; width: 140px; height: 164px; }
+.shield-svg {
+  width: 140px; height: 164px;
+  filter: drop-shadow(0 0 18px rgba(0,255,136,0.45));
+  opacity: 0; animation: shieldAppear 0.8s ease 0.3s forwards;
+}
+@keyframes shieldAppear { to { opacity: 1; } }
+
+.shield-outer {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: drawPath 1.4s cubic-bezier(.4,0,.2,1) 0.4s forwards;
+}
+.shield-inner {
+  stroke-dasharray: 340;
+  stroke-dashoffset: 340;
+  animation: drawPath 1.2s cubic-bezier(.4,0,.2,1) 0.9s forwards;
+}
+.shield-line {
+  stroke-dasharray: 70;
+  stroke-dashoffset: 70;
+  animation: drawPath 0.6s ease 1.4s forwards;
+}
+.shield-letter {
+  opacity: 0;
+  animation: letterPop 0.4s cubic-bezier(.34,1.56,.64,1) 1.6s forwards;
+  filter: drop-shadow(0 0 8px #00ff88);
+}
+@keyframes drawPath { to { stroke-dashoffset: 0; } }
+@keyframes letterPop { to { opacity: 1; } }
+
+.shield-glow {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,255,136,0.12) 0%, transparent 70%);
+  animation: glowPulse 2s ease-in-out 1s infinite;
+}
+@keyframes glowPulse { 0%,100%{opacity:.6;transform:translate(-50%,-50%) scale(1)} 50%{opacity:1;transform:translate(-50%,-50%) scale(1.15)} }
+
+/* Title */
+.splash-title {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #00ff88;
+  text-shadow: 0 0 30px rgba(0,255,136,0.6), 0 0 60px rgba(0,255,136,0.3);
+  display: flex; align-items: center;
+}
+.splash-space { width: 0.4em; }
+.letter {
+  opacity: 0;
+  display: inline-block;
+  transform: translateY(20px);
+  animation: letterDrop 0.35s cubic-bezier(.34,1.56,.64,1) forwards;
+}
+.letter.accent2 { color: #00aaff; text-shadow: 0 0 20px rgba(0,170,255,0.6); }
+/* staggered delays */
+.letter:nth-child(1)  { animation-delay: 1.20s; }
+.letter:nth-child(2)  { animation-delay: 1.30s; }
+.letter:nth-child(3)  { animation-delay: 1.40s; }
+.letter:nth-child(4)  { animation-delay: 1.50s; }
+.letter:nth-child(5)  { animation-delay: 1.60s; }
+.letter:nth-child(7)  { animation-delay: 1.75s; }
+.letter:nth-child(8)  { animation-delay: 1.85s; }
+.letter:nth-child(9)  { animation-delay: 1.95s; }
+.letter:nth-child(10) { animation-delay: 2.05s; }
+.letter:nth-child(11) { animation-delay: 2.15s; }
+.letter:nth-child(12) { animation-delay: 2.25s; }
+@keyframes letterDrop { to { opacity: 1; transform: translateY(0); } }
+
+/* Tagline */
+.splash-tagline {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.95rem;
+  color: #6c7086;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  animation: fadeUp 0.6s ease 2.5s forwards;
+}
+.tag-bracket { color: #00ff88; opacity: 0.6; }
+
+.splash-version {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: rgba(0,255,136,0.4);
+  letter-spacing: 0.2em;
+  opacity: 0;
+  animation: fadeUp 0.6s ease 2.7s forwards;
+}
+
+/* Boot log */
+.boot-log {
+  margin-top: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  color: #3d3d5c;
+  width: 320px;
+  text-align: left;
+}
+.boot-line {
+  opacity: 0;
+  padding: 2px 0;
+  transition: color 0.3s;
+}
+.boot-line::before { content: '> '; color: #00ff88; opacity: 0.5; }
+.boot-line.ok { color: #00ff88; }
+#b1 { animation: fadeUp 0.4s ease 2.8s forwards; }
+#b2 { animation: fadeUp 0.4s ease 3.1s forwards; }
+#b3 { animation: fadeUp 0.4s ease 3.4s forwards; }
+#b4 { animation: fadeUp 0.4s ease 3.7s forwards; }
+
+/* Progress */
+.splash-progress-wrap {
+  width: 320px; height: 2px;
+  background: rgba(0,255,136,0.1);
+  border-radius: 2px; overflow: hidden;
+  margin-top: 6px;
+  opacity: 0; animation: fadeUp 0.3s ease 2.6s forwards;
+}
+.splash-progress {
+  height: 100%;
+  background: linear-gradient(90deg, #00ff88, #00aaff);
+  box-shadow: 0 0 8px #00ff88;
+  width: 0%;
+  animation: progress 2.2s cubic-bezier(.4,0,.2,1) 2.7s forwards;
+}
+@keyframes progress { to { width: 100%; } }
+@keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Redirect after animation completes
+  setTimeout(() => {
+    document.getElementById('splash').classList.add('fade-out');
+    setTimeout(() => { window.location.href = '/entry'; }, 650);
+  }, 5000);
+</script>
+{% endblock %}

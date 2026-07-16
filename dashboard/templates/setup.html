@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Create Account{% endblock %}
+{% block body %}
+<div class="auth-page">
+  <div class="scanlines"></div>
+  <div class="auth-card">
+    <!-- Logo -->
+    <div class="auth-logo">
+      <svg viewBox="0 0 60 70" fill="none" class="mini-shield">
+        <path d="M30 3 L54 14 L54 36 Q54 56 30 67 Q6 56 6 36 L6 14 Z"
+              stroke="#00ff88" stroke-width="2" fill="rgba(0,255,136,0.05)" stroke-linejoin="round"/>
+        <text x="30" y="44" text-anchor="middle" font-family="Orbitron,sans-serif"
+              font-size="20" font-weight="900" fill="#00ff88">R</text>
+      </svg>
+      <div class="auth-brand">
+        <span class="brand-rocky">ROCKY</span>
+        <span class="brand-shield">SHIELD</span>
+      </div>
+    </div>
+
+    <h2 class="auth-heading">Create Your Account</h2>
+    <p class="auth-sub">First-time setup — protect access to your security dashboard.</p>
+
+    {% if error %}
+    <div class="auth-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" class="auth-form">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input type="text" name="username" class="form-input"
+               placeholder="operator" autocomplete="off" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" name="password" class="form-input"
+               placeholder="min 6 characters" required/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm Password</label>
+        <input type="password" name="confirm" class="form-input"
+               placeholder="repeat password" required/>
+      </div>
+      <button type="submit" class="btn-primary btn-full">
+        <span class="btn-icon">⚡</span> Initialize Dashboard
+      </button>
+    </form>
+
+    <p class="auth-note">
+      This account is stored locally on your machine. Choose a strong password.
+    </p>
+  </div>
+</div>
+{% endblock %}

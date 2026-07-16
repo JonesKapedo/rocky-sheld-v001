@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Command Center{% endblock %}
+{% block head %}
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+{% endblock %}
+
+{% block body %}
+<!-- Navigation -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <svg viewBox="0 0 36 42" fill="none" class="nav-shield">
+      <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z"
+            stroke="#00ff88" stroke-width="1.8" fill="rgba(0,255,136,0.07)" stroke-linejoin="round"/>
+      <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif"
+            font-size="12" font-weight="900" fill="#00ff88">R</text>
+    </svg>
+    <span class="nav-name"><span class="nav-rocky">ROCKY</span> <span class="nav-sh">SHIELD</span></span>
+  </div>
+  <div class="nav-links">
+    <a href="/dashboard" class="nav-link active">Terminal</a>
+    <a href="/usage" class="nav-link">Commands</a>
+  </div>
+  <div class="nav-right">
+    <span class="nav-status {% if monitor %}status-on{% else %}status-off{% endif %}"
+          id="monitorBadge">
+      <span class="status-dot"></span>
+      Monitor {% if monitor %}ON{% else %}OFF{% endif %}
+    </span>
+    <span class="nav-user">{{ user }}</span>
+    <a href="/logout" class="nav-logout">Logout</a>
+  </div>
+</nav>
+
+<!-- Main layout -->
+<main class="main-layout">
+  <!-- Left sidebar -->
+  <aside class="sidebar">
+    <!-- System status card -->
+    <div class="card">
+      <div class="card-title">SYSTEM STATUS</div>
+      <div class="status-rows">
+        <div class="status-row">
+          <span class="s-label">Monitor</span>
+          <span class="s-val {% if monitor %}s-green{% else %}s-red{% endif %}" id="monitorStatus">
+            {{ 'RUNNING' if monitor else 'STOPPED' }}
+          </span>
+        </div>
+        <div class="status-row">
+          <span class="s-label">Auto-Kill</span>
+          <span class="s-val {% if autokill %}s-red{% else %}s-muted{% endif %}" id="autokillStatus">
+            {{ 'ARMED' if autokill else 'OFF' }}
+          </span>
+        </div>
+        <div class="status-row">
+          <span class="s-label">Alerts</span>
+          <span class="s-val {% if alert_count > 0 %}s-red{% else %}s-green{% endif %}">
+            {{ alert_count }}
+          </span>
+        </div>
+        <div class="status-row">
+          <span class="s-label">Kills</span>
+          <span class="s-val {% if kill_count > 0 %}s-yellow{% else %}s-green{% endif %}">
+            {{ kill_count }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick actions -->
+    <div class="card">
+      <div class="card-title">QUICK ACTIONS</div>
+      <div class="quick-actions">
+        <button class="qa-btn" onclick="runCmd('shield quick')">⚡ Quick Scan</button>
+        <button class="qa-btn" onclick="runCmd('shield full')">🔍 Full Scan</button>
+        <button class="qa-btn" onclick="runCmd('shield start')">▶ Start Monitor</button>
+        <button class="qa-btn" onclick="runCmd('shield stop')">■ Stop Monitor</button>
+        <button class="qa-btn" onclick="runCmd('shield status')">📊 Status</button>
+        <button class="qa-btn" onclick="runCmd('shield logs')">📋 View Logs</button>
+        <button class="qa-btn" onclick="runCmd('shield net')">🌐 Network</button>
+        <button class="qa-btn" onclick="runCmd('shield proc')">⚙ Processes</button>
+      </div>
+    </div>
+
+    <!-- Recent alerts -->
+    <div class="card card-grow">
+      <div class="card-title">RECENT ALERTS</div>
+      <div class="log-feed" id="alertFeed">
+        {% if alerts %}
+          {% for a in alerts %}
+          <div class="log-entry log-alert">{{ a }}</div>
+          {% endfor %}
+        {% else %}
+          <div class="log-entry log-ok">No alerts — system clean ✓</div>
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+
+  <!-- Center terminal -->
+  <section class="terminal-section">
+    <!-- Terminal window chrome -->
+    <div class="terminal-window">
+      <div class="terminal-titlebar">
+        <div class="terminal-dots">
+          <span class="tdot tdot-red"></span>
+          <span class="tdot tdot-yellow"></span>
+          <span class="tdot tdot-green"></span>
+        </div>
+        <span class="terminal-title">
+          <svg viewBox="0 0 18 22" fill="none" style="width:14px;height:14px;margin-right:6px;vertical-align:middle">
+            <path d="M9 1 L17 4.5 L17 11 Q17 18 9 21 Q1 18 1 11 L1 4.5 Z"
+                  stroke="#00ff88" stroke-width="1.4" fill="none" stroke-linejoin="round"/>
+          </svg>
+          ROCKY SHIELD TERMINAL
+        </span>
+        <span class="terminal-conn" id="connStatus">● CONNECTED</span>
+      </div>
+
+      <!-- Output area -->
+      <div class="terminal-output" id="termOutput">
+        <div class="term-line term-system">Rocky Shield v3.0 — Cross-Platform Security Monitor</div>
+        <div class="term-line term-muted">Type <span class="term-highlight">shield help</span> to see all commands, or use the Quick Actions sidebar.</div>
+        <div class="term-line term-muted">──────────────────────────────────────────────</div>
+      </div>
+
+      <!-- Input row -->
+      <div class="terminal-inputrow">
+        <span class="term-prompt">
+          <span class="prompt-user">{{ user }}</span><span class="prompt-at">@</span><span class="prompt-host">rocky-shield</span><span class="prompt-sep">$</span>
+        </span>
+        <input type="text" class="term-input" id="termInput"
+               placeholder="shield help"
+               autocomplete="off" spellcheck="false"/>
+        <button class="btn-run" id="runBtn" onclick="submitCommand()">RUN</button>
+      </div>
+    </div>
+
+    <!-- Command hint bar -->
+    <div class="hint-bar">
+      <span class="hint">↑↓ history</span>
+      <span class="hint">Enter to run</span>
+      <span class="hint">shield help — all commands</span>
+      <span class="hint">clear — clear screen</span>
+    </div>
+  </section>
+
+  <!-- Right sidebar: kills feed -->
+  <aside class="sidebar sidebar-right">
+    <div class="card">
+      <div class="card-title">KILLED / QUARANTINED</div>
+      <div class="log-feed" id="killFeed">
+        {% if kills %}
+          {% for k in kills %}
+          <div class="log-entry log-kill">{{ k }}</div>
+          {% endfor %}
+        {% else %}
+          <div class="log-entry log-ok">No kills yet</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">AUTOKILL TOGGLE</div>
+      <div style="padding: 4px 0 8px">
+        <button class="qa-btn qa-danger" onclick="runCmd('shield autokill on')">ARM Auto-Kill</button>
+        <button class="qa-btn" onclick="runCmd('shield autokill off')" style="margin-top:6px">Disarm Auto-Kill</button>
+      </div>
+      <p class="card-note">⚠ When armed, Shield kills threats automatically. Enable only after reviewing logs.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">AUTHORIZE TOOL</div>
+      <div class="auth-tool-row">
+        <input type="text" class="form-input form-input-sm" id="authToolInput" placeholder="e.g. nmap"/>
+        <button class="qa-btn" onclick="authorizeFromInput()">Whitelist</button>
+      </div>
+      <p class="card-note">Whitelisted tools won't be flagged or killed.</p>
+    </div>
+  </aside>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
+{% endblock %}

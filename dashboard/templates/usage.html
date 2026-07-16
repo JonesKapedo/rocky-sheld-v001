@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Commands & Usage{% endblock %}
+{% block body %}
+<!-- Nav -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <svg viewBox="0 0 36 42" fill="none" class="nav-shield">
+      <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z"
+            stroke="#00ff88" stroke-width="1.8" fill="rgba(0,255,136,0.07)" stroke-linejoin="round"/>
+      <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif"
+            font-size="12" font-weight="900" fill="#00ff88">R</text>
+    </svg>
+    <span class="nav-name"><span class="nav-rocky">ROCKY</span> <span class="nav-sh">SHIELD</span></span>
+  </div>
+  <div class="nav-links">
+    <a href="/dashboard" class="nav-link">Terminal</a>
+    <a href="/usage" class="nav-link active">Commands</a>
+  </div>
+  <div class="nav-right">
+    <span class="nav-user">{{ user }}</span>
+    <a href="/logout" class="nav-logout">Logout</a>
+  </div>
+</nav>
+
+<div class="usage-page">
+
+  <!-- Hero banner -->
+  <div class="usage-hero">
+    <h1 class="usage-title">Command Reference</h1>
+    <p class="usage-subtitle">Everything you need to protect your system — no experience required.</p>
+  </div>
+
+  <!-- Quick start box -->
+  <div class="usage-section">
+    <h2 class="section-title"><span class="sec-num">01</span> Quick Start for Beginners</h2>
+    <div class="tip-grid">
+      <div class="tip-card">
+        <div class="tip-icon">🚀</div>
+        <div class="tip-label">First thing to do</div>
+        <code class="tip-cmd">shield</code>
+        <p class="tip-desc">Runs a full 8-layer scan of your system. Always start here.</p>
+      </div>
+      <div class="tip-card">
+        <div class="tip-icon">👁</div>
+        <div class="tip-label">Always-on protection</div>
+        <code class="tip-cmd">shield start</code>
+        <p class="tip-desc">Starts the background monitor. It watches your system every 30 seconds.</p>
+      </div>
+      <div class="tip-card">
+        <div class="tip-icon">📋</div>
+        <div class="tip-label">Check what happened</div>
+        <code class="tip-cmd">shield logs</code>
+        <p class="tip-desc">Shows recent alerts and any threats that were detected or killed.</p>
+      </div>
+      <div class="tip-card">
+        <div class="tip-icon">⚡</div>
+        <div class="tip-label">Fast daily check</div>
+        <code class="tip-cmd">shield quick</code>
+        <p class="tip-desc">Quick scan — processes and network only. Takes just a few seconds.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- All commands -->
+  <div class="usage-section">
+    <h2 class="section-title"><span class="sec-num">02</span> All Commands</h2>
+
+    <div class="cmd-group">
+      <div class="cmd-group-title">🔍 Scans</div>
+      <div class="cmd-table">
+        <div class="cmd-row">
+          <code class="cmd-name">shield</code>
+          <span class="cmd-alias">or: shield full</span>
+          <span class="cmd-desc">Full 8-layer security scan — the whole shebang</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield quick</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Fast scan: processes + network only (great for daily use)</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield pkg</code>
+          <span class="cmd-alias">or: packages</span>
+          <span class="cmd-desc">Check installed packages for dangerous/malicious names</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield net</code>
+          <span class="cmd-alias">or: network</span>
+          <span class="cmd-desc">Scan active network listeners and suspicious connections</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield proc</code>
+          <span class="cmd-alias">or: processes</span>
+          <span class="cmd-desc">Hunt for malware, reverse shells, and crypto miners in running processes</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield persist</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Check startup scripts, cron jobs, registry run keys for malware persistence</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield integrity</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">SHA256 checksum all system binaries — detects tampering</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield perms</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Find and fix dangerous file permissions (world-writable, SUID)</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield scripts</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Audit Python pip and npm packages for malicious names</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield files</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Scan scripts and files for reverse shells, curl-pipe-bash payloads</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cmd-group">
+      <div class="cmd-group-title">📡 Real-Time Monitor</div>
+      <div class="cmd-table">
+        <div class="cmd-row">
+          <code class="cmd-name">shield start</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Start the background monitor daemon (checks every 30 seconds)</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield stop</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Stop the monitor and watchdog</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield restart</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Restart the monitor (use after changing settings)</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield status</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Show monitor state, auto-kill status, alert/kill counts</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cmd-group">
+      <div class="cmd-group-title">⚔️ Auto-Kill</div>
+      <div class="cmd-table">
+        <div class="cmd-row">
+          <code class="cmd-name">shield autokill on</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">
+            <span class="badge-danger">DANGEROUS</span>
+            Arms automatic threat killing. Review logs before enabling.
+          </span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield autokill off</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Disarms auto-kill — Shield will warn but not act (default, safe)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cmd-group">
+      <div class="cmd-group-title">🔐 Whitelist (Authorize)</div>
+      <div class="cmd-table">
+        <div class="cmd-row">
+          <code class="cmd-name">shield authorize nmap</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Whitelist a tool so Shield won't kill it (replace nmap with your tool)</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield authorize</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">List all whitelisted (authorized) tools</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield revoke nmap</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Remove a tool from the whitelist — Shield will monitor it again</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cmd-group">
+      <div class="cmd-group-title">🗂 Quarantine & Logs</div>
+      <div class="cmd-table">
+        <div class="cmd-row">
+          <code class="cmd-name">shield logs</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">View recent alerts and kill/quarantine history</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield quarantine</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">List files that have been quarantined (locked away)</span>
+        </div>
+        <div class="cmd-row">
+          <code class="cmd-name">shield restore &lt;file&gt;</code>
+          <span class="cmd-alias"></span>
+          <span class="cmd-desc">Restore a false-positive from quarantine back to your home folder</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- What Shield detects -->
+  <div class="usage-section">
+    <h2 class="section-title"><span class="sec-num">03</span> What Rocky Shield Detects</h2>
+    <div class="detect-grid">
+      <div class="detect-card">
+        <div class="detect-icon">💀</div>
+        <div class="detect-name">Reverse Shells</div>
+        <div class="detect-desc">bash -i, nc -e, /dev/tcp, Python socket shells, PowerShell downloaders</div>
+      </div>
+      <div class="detect-card">
+        <div class="detect-icon">⛏</div>
+        <div class="detect-name">Crypto Miners</div>
+        <div class="detect-desc">xmrig, minerd, cpuminer, stratum protocol, ethminer, nicehash</div>
+      </div>
+      <div class="detect-card">
+        <div class="detect-icon">🔫</div>
+        <div class="detect-name">Hacking Tools</div>
+        <div class="detect-desc">nmap, hydra, metasploit, hashcat, sqlmap, aircrack, reaver, wifite</div>
+      </div>
+      <div class="detect-card">
+        <div class="detect-icon">🕵️</div>
+        <div class="detect-name">C2 Connections</div>
+        <div class="detect-desc">Outbound connections to known command-and-control ports (4444, 1337, 31337…)</div>
+      </div>
+      <div class="detect-card">
+        <div class="detect-icon">🔒</div>
+        <div class="detect-name">Persistence</div>
+        <div class="detect-desc">Malicious cron jobs, startup scripts, registry run keys, injected shell profiles</div>
+      </div>
+      <div class="detect-card">
+        <div class="detect-icon">📁</div>
+        <div class="detect-name">Malicious Files</div>
+        <div class="detect-desc">Scripts with curl-pipe-bash, base64 decode payloads, eval tricks</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safe mode tips -->
+  <div class="usage-section">
+    <h2 class="section-title"><span class="sec-num">04</span> Safety Tips for Beginners</h2>
+    <div class="tips-list">
+      <div class="tip-item">
+        <span class="tip-num">1</span>
+        <div>
+          <strong>Don't enable Auto-Kill right away.</strong> Run scans first and check
+          <code>shield logs</code> to make sure Shield isn't flagging tools you actually use (like nmap for learning).
+        </div>
+      </div>
+      <div class="tip-item">
+        <span class="tip-num">2</span>
+        <div>
+          <strong>Whitelist your tools.</strong> If you use nmap or other security tools for learning,
+          run <code>shield authorize nmap</code> so they won't be killed.
+        </div>
+      </div>
+      <div class="tip-item">
+        <span class="tip-num">3</span>
+        <div>
+          <strong>Run <code>shield</code> after installing anything new.</strong> New installs
+          can introduce malicious packages. Scan right after to catch them early.
+        </div>
+      </div>
+      <div class="tip-item">
+        <span class="tip-num">4</span>
+        <div>
+          <strong>Check quarantine before deleting.</strong> Use <code>shield quarantine</code>
+          and <code>shield restore &lt;file&gt;</code> if Shield removed something you need.
+        </div>
+      </div>
+      <div class="tip-item">
+        <span class="tip-num">5</span>
+        <div>
+          <strong>Keep the monitor running.</strong> <code>shield start</code> runs in the
+          background and catches threats in real-time — set it up once and forget it.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Credits / Salutation -->
+  <div class="usage-section">
+    <div class="credits-card">
+      <div class="credits-shield">
+        <svg viewBox="0 0 80 95" fill="none" width="80">
+          <path d="M40 4 L72 18 L72 48 Q72 76 40 91 Q8 76 8 48 L8 18 Z"
+                stroke="#00ff88" stroke-width="2" fill="rgba(0,255,136,0.05)" stroke-linejoin="round"/>
+          <path d="M40 14 L62 25 L62 48 Q62 68 40 81 Q18 68 18 48 L18 25 Z"
+                stroke="#00ff88" stroke-width="0.8" fill="none" stroke-linejoin="round" opacity="0.3"/>
+          <text x="40" y="60" text-anchor="middle" font-family="Orbitron,sans-serif"
+                font-size="26" font-weight="900" fill="#00ff88">R</text>
+        </svg>
+      </div>
+      <div class="credits-text">
+        <div class="credits-heading">Built by Turb1n3z</div>
+        <p class="credits-body">
+          Rocky Shield was crafted for the <strong>noobies</strong> out there navigating the wild
+          digital world for the first time — Termux explorers, WSL wanderers, and everyone figuring
+          out Linux security on their own. You shouldn't need a PhD to protect yourself.
+        </p>
+        <p class="credits-body">
+          Stay curious. Stay protected. And remember: the best security tool is the one you
+          actually use.
+        </p>
+        <div class="credits-sig">— Turb1n3z, creator of Rocky Shield v3.0</div>
+        <div class="credits-badges">
+          <span class="badge-green">Open Source</span>
+          <span class="badge-blue">Termux</span>
+          <span class="badge-blue">WSL</span>
+          <span class="badge-blue">Linux</span>
+          <span class="badge-blue">Windows</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
