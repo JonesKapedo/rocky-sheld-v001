@@ -41,13 +41,22 @@
         <input type="password" name="confirm" class="form-input"
                placeholder="repeat password" required/>
       </div>
+      <div class="form-divider"></div>
+      <div class="form-group">
+        <label class="form-label">Recovery Phrase
+          <span class="label-hint">— used if you forget your password</span>
+        </label>
+        <input type="text" name="recovery_phrase" class="form-input"
+               placeholder="e.g. my first pet was rocky" autocomplete="off" required/>
+        <span class="field-note">Pick something only you know. Write it down somewhere safe.</span>
+      </div>
       <button type="submit" class="btn-primary btn-full">
         <span class="btn-icon">⚡</span> Initialize Dashboard
       </button>
     </form>
 
     <p class="auth-note">
-      This account is stored locally on your machine. Choose a strong password.
+      Account stored locally on your machine. Recovery phrase lets you reset your password without losing data.
     </p>
   </div>
 </div>

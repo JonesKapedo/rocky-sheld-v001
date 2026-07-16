@@ -37,9 +37,15 @@ def init_db():
             id INTEGER PRIMARY KEY,
             username TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL,
+            recovery_phrase_hash TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
+    # Migration: add column if upgrading from older schema
+    try:
+        conn.execute('ALTER TABLE users ADD COLUMN recovery_phrase_hash TEXT')
+    except Exception:
+        pass
     conn.commit()
     conn.close()
 
@@ -141,18 +147,21 @@ def setup():
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '')
         confirm  = request.form.get('confirm', '')
+        phrase   = request.form.get('recovery_phrase', '').strip()
         if not username or not password:
             error = 'Username and password are required.'
         elif len(password) < 6:
             error = 'Password must be at least 6 characters.'
         elif password != confirm:
             error = 'Passwords do not match.'
+        elif len(phrase) < 4:
+            error = 'Recovery phrase must be at least 4 characters.'
         else:
             try:
                 conn = get_db()
                 conn.execute(
-                    'INSERT INTO users (username, password_hash) VALUES (?,?)',
-                    (username, hash_password(password))
+                    'INSERT INTO users (username, password_hash, recovery_phrase_hash) VALUES (?,?,?)',
+                    (username, hash_password(password), hash_password(phrase))
                 )
                 conn.commit()
                 conn.close()
@@ -161,6 +170,68 @@ def setup():
             except sqlite3.IntegrityError:
                 error = 'Username already taken.'
     return render_template('setup.html', error=error)
+
+@app.route('/forgot', methods=['GET', 'POST'])
+def forgot():
+    if not is_setup_complete():
+        return redirect(url_for('setup'))
+    error = None
+    success = None
+    step = request.args.get('step', '1')
+
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        phrase   = request.form.get('recovery_phrase', '').strip()
+        new_pw   = request.form.get('new_password', '')
+        confirm  = request.form.get('confirm', '')
+
+        if not username or not phrase:
+            error = 'Username and recovery phrase are required.'
+        else:
+            conn = get_db()
+            row = conn.execute(
+                'SELECT id, recovery_phrase_hash FROM users WHERE username=?',
+                (username,)
+            ).fetchone()
+            conn.close()
+
+            if not row:
+                error = 'Username not found.'
+            elif row['recovery_phrase_hash'] is None:
+                error = 'No recovery phrase set for this account. Delete shield.db and re-run setup.'
+            elif row['recovery_phrase_hash'] != hash_password(phrase):
+                error = 'Recovery phrase is incorrect.'
+            elif not new_pw:
+                # Phrase verified — show step 2 (set new password) via same form
+                return render_template('forgot.html', error=None,
+                                       verified=True,
+                                       username=username,
+                                       phrase=phrase)
+            else:
+                # Step 2: set new password
+                if len(new_pw) < 6:
+                    error = 'Password must be at least 6 characters.'
+                    return render_template('forgot.html', error=error,
+                                           verified=True,
+                                           username=username, phrase=phrase)
+                elif new_pw != confirm:
+                    error = 'Passwords do not match.'
+                    return render_template('forgot.html', error=error,
+                                           verified=True,
+                                           username=username, phrase=phrase)
+                else:
+                    conn = get_db()
+                    conn.execute(
+                        'UPDATE users SET password_hash=? WHERE username=?',
+                        (hash_password(new_pw), username)
+                    )
+                    conn.commit()
+                    conn.close()
+                    success = 'Password updated. You can now log in.'
+                    return render_template('forgot.html', success=success,
+                                           verified=False)
+
+    return render_template('forgot.html', error=error, verified=False)
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():

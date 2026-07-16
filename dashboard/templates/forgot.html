@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Forgot Password{% endblock %}
+{% block body %}
+<div class="auth-page">
+  <div class="scanlines"></div>
+  <div class="auth-card">
+
+    <!-- Logo -->
+    <div class="auth-logo">
+      <svg viewBox="0 0 60 70" fill="none" class="mini-shield">
+        <path d="M30 3 L54 14 L54 36 Q54 56 30 67 Q6 56 6 36 L6 14 Z"
+              stroke="#00ff88" stroke-width="2" fill="rgba(0,255,136,0.05)" stroke-linejoin="round"/>
+        <text x="30" y="44" text-anchor="middle" font-family="Orbitron,sans-serif"
+              font-size="20" font-weight="900" fill="#00ff88">R</text>
+      </svg>
+      <div class="auth-brand">
+        <span class="brand-rocky">ROCKY</span>
+        <span class="brand-shield">SHIELD</span>
+      </div>
+    </div>
+
+    {% if success %}
+      <!-- ── Success state ── -->
+      <div class="forgot-success">
+        <div class="success-icon">✓</div>
+        <h2 class="auth-heading">Password Updated</h2>
+        <p class="auth-sub">Your password has been reset successfully.</p>
+        <a href="/login" class="btn-primary btn-full" style="margin-top:20px;display:flex">
+          <span class="btn-icon">🛡️</span> Back to Login
+        </a>
+      </div>
+
+    {% elif verified %}
+      <!-- ── Step 2: Set new password ── -->
+      <div class="forgot-step-bar">
+        <span class="step done">1 Verify</span>
+        <span class="step-arrow">›</span>
+        <span class="step active">2 New Password</span>
+      </div>
+
+      <h2 class="auth-heading">Set New Password</h2>
+      <p class="auth-sub">Recovery phrase verified. Choose your new password.</p>
+
+      {% if error %}
+      <div class="auth-error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" class="auth-form">
+        <!-- Pass identity through hidden fields -->
+        <input type="hidden" name="username" value="{{ username }}"/>
+        <input type="hidden" name="recovery_phrase" value="{{ phrase }}"/>
+        <div class="form-group">
+          <label class="form-label">New Password</label>
+          <input type="password" name="new_password" class="form-input"
+                 placeholder="min 6 characters" required autofocus/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm New Password</label>
+          <input type="password" name="confirm" class="form-input"
+                 placeholder="repeat password" required/>
+        </div>
+        <button type="submit" class="btn-primary btn-full">
+          <span class="btn-icon">🔑</span> Reset Password
+        </button>
+      </form>
+
+    {% else %}
+      <!-- ── Step 1: Verify identity ── -->
+      <div class="forgot-step-bar">
+        <span class="step active">1 Verify</span>
+        <span class="step-arrow">›</span>
+        <span class="step">2 New Password</span>
+      </div>
+
+      <h2 class="auth-heading">Forgot Password</h2>
+      <p class="auth-sub">Enter your username and the recovery phrase you set during account creation.</p>
+
+      {% if error %}
+      <div class="auth-error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" class="auth-form">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" name="username" class="form-input"
+                 placeholder="operator" autocomplete="off" required autofocus/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Recovery Phrase</label>
+          <input type="text" name="recovery_phrase" class="form-input"
+                 placeholder="the phrase you wrote down during setup"
+                 autocomplete="off" required/>
+        </div>
+        <button type="submit" class="btn-primary btn-full">
+          <span class="btn-icon">🔍</span> Verify Identity
+        </button>
+      </form>
+
+      <div class="forgot-note">
+        <span class="note-icon">ℹ</span>
+        No recovery phrase set? Delete <code>dashboard/shield.db</code>
+        and re-run setup to start fresh.
+      </div>
+    {% endif %}
+
+    <a href="/login" class="back-link">← Back to login</a>
+  </div>
+</div>
+{% endblock %}
