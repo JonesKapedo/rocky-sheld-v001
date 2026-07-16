@@ -1,169 +1,184 @@
-# ROCKY SHIELD v2.0 — Termux Security Monitor
+# ROCKY SHIELD v3.0 — Cross-Platform Security Monitor
 
-Auto-killing security system for Termux. Scans, detects, and **destroys** malware, reverse shells, crypto miners, and suspicious activity in real-time.
+Auto-killing security system for **Linux (Termux & native)** and **Windows (Git Bash)**. Scans, detects, and **destroys** malware, reverse shells, crypto miners, and suspicious activity in real-time.
+
+## Platform Support
+
+| Feature | Termux (Android) | Linux | Windows (Git Bash) |
+|---|---|---|---|
+| Process audit | ✓ | ✓ | ✓ (tasklist) |
+| Network monitor | ✓ (ss) | ✓ (ss/netstat) | ✓ (netstat) |
+| Package audit | ✓ (dpkg) | ✓ (dpkg/rpm/pacman) | ✓ (winget/wmic) |
+| File integrity | ✓ | ✓ | ✓ (.exe/.dll) |
+| Persistence check | ✓ (cron + boot) | ✓ (cron + systemd) | ✓ (Task Scheduler + Registry) |
+| Startup protection | ✓ (~/.termux/boot) | ✓ (autostart) | ✓ (Startup folder) |
+| Profile protection | ✓ (.bashrc) | ✓ (.bashrc/.zshrc) | ✓ (PS profile + .bashrc) |
+| Permissions audit | ✓ | ✓ | ✓ (icacls) |
+| Notifications | ✓ (termux-notification) | ✓ (notify-send) | ✓ (PowerShell toast) |
+| Auto-kill | ✓ (kill -9) | ✓ (kill -9) | ✓ (taskkill /F) |
 
 ## What It Does
 
 ### 8-Layer Scanning
 1. **Package Audit** — Tracks every installed package, auto-removes dangerous ones
 2. **Network Monitor** — Kills external listeners and C2 connections (ports 4444, 1337, 31337, etc.)
-3. **Process Audit** — Kills known malicious tools (nmap, hydra, metasploit, john, hashcat, sqlmap)
-4. **Persistence Scan** — Quarantines malicious boot scripts, crontab entries, shell profile injections
+3. **Process Audit** — Kills known malicious tools (nmap, hydra, metasploit, john, hashcat, sqlmap, xmrig…)
+4. **Persistence Scan** — Quarantines malicious boot scripts, scheduled tasks, registry run keys, shell profile injections
 5. **File Integrity** — SHA256 hashing of all binaries, detects tampering
-6. **Permission Audit** — Removes world-write and SUID/SGID from unexpected files
+6. **Permission Audit** — Removes world-write permissions from unexpected files
 7. **Script Package Audit** — Removes malicious pip/npm packages
-8. **Suspicious File Scan** — Detects reverse shells, curl-pipe-bash, base64-encoded payloads
+8. **Suspicious File Scan** — Detects reverse shells, curl-pipe-bash, base64-encoded payloads, PowerShell downloaders
 
 ### Auto-Kill
 When enabled (`shield autokill on`), the monitor **immediately kills**:
-- Reverse shell processes (`/dev/tcp`, `bash -i`, `nc -e`)
+- Reverse shell processes (`/dev/tcp`, `bash -i`, `nc -e`, PowerShell downloaders)
 - Network attack tools (nmap, hydra, metasploit, aircrack)
-- Crypto miners (xmrig, minerd, stratum)
+- Crypto miners (xmrig, minerd, stratum, cpuminer)
 - Suspicious outbound connections (known C2 ports)
 - External listeners on non-localhost ports
-- Modified shell profiles with injected code
-- Dangerous boot scripts
-- Hidden executables in system paths
+- Modified shell profiles / PowerShell profiles with injected code
+- Malicious startup scripts / scheduled tasks
 
 ### Quarantine
-Suspicious files are moved to `~/.rocky-shield/quarantine/` with permissions locked to 000.
+Suspicious files are moved to `~/.rocky-shield/quarantine/` with permissions locked.
+
+---
 
 ## Install
 
+### Windows (Git Bash)
+
+**Requirements:** [Git for Windows](https://git-scm.com/download/win) (provides Git Bash + bash interpreter)
+
 ```bash
-pkg install git -y
-cd ~
+# Open Git Bash
 git clone https://github.com/JonesKapedo/rocky-shield
 cd rocky-shield
 bash install.sh
 ```
 
-**Then:**
-1. Install [Termux:Boot](https://f-droid.org/packages/com.termux.boot/) from F-Droid → open it once
-2. Install [Termux:Widget](https://f-droid.org/packages/com.termux.widget/) from F-Droid
-3. Install [Termux:Notification](https://f-droid.org/packages/com.termux.api/) from F-Droid
-4. Enable auto-kill: `shield autokill on`
-5. Start monitor: `shield-mon &`
+**Then activate the `shield` command in one of three ways:**
+
+**Option A — Git Bash (easiest):**
+```bash
+source ~/.bash_profile
+shield help
+```
+
+**Option B — CMD / PowerShell via shield.bat:**
+```cmd
+# Add rocky-shield directory to your system PATH, then:
+shield help
+```
+
+**Option C — PowerShell function:**
+```powershell
+# Add to your PowerShell profile ($PROFILE):
+. "C:\path\to\rocky-shield\shield.ps1"
+shield help
+```
+
+### Linux / Termux (Android)
+
+```bash
+# Termux
+pkg install git -y
+git clone https://github.com/JonesKapedo/rocky-shield
+cd rocky-shield
+bash install.sh
+
+# Then activate:
+source ~/.bashrc
+```
+
+**Termux extras (optional):**
+1. Install [Termux:Boot](https://f-droid.org/packages/com.termux.boot/) — open it once to enable auto-start
+2. Install [Termux:Widget](https://f-droid.org/packages/com.termux.widget/) — widget shortcut
+3. Install [Termux:API](https://f-droid.org/packages/com.termux.api/) — desktop notifications
+
+---
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
 | `shield` | Full 8-layer scan |
+| `shield quick` | Quick scan (processes + network only) |
 | `shield proc` | Process audit only |
 | `shield net` | Network monitor only |
 | `shield files` | Suspicious file scan |
-| `shield autokill on` | Enable auto-kill mode |
-| `shield autokill off` | Disable auto-kill mode |
-| `shield-mon &` | Start real-time monitor |
-| `shield-stop` | Stop monitor + watchdog |
-| `shield-status` | Check monitor/watchdog status |
-| `shield-logs` | View recent alerts |
-| `shield-kills` | View killed/quarantined |
+| `shield persist` | Persistence / startup check |
+| `shield integrity` | File integrity check |
+| `shield perms` | Permission audit |
+| `shield scripts` | pip/npm package audit |
+| `shield start` | Start real-time monitor daemon |
+| `shield stop` | Stop monitor + watchdog |
+| `shield status` | Show current status |
+| `shield autokill on\|off` | Toggle auto-kill |
+| `shield authorize <tool>` | Whitelist a tool (won't be killed) |
+| `shield revoke <tool>` | Remove from whitelist |
+| `shield logs` | View recent alerts + kills |
+| `shield quarantine` | List quarantined files |
+| `shield restore <file>` | Restore a quarantined file |
 
-## Tasker Integration
-
-### Setup
-
-1. Install [Termux:Tasker](https://f-droid.org/packages/com.termux.tasker/) from F-Droid
-2. In Termux:Tasker, set executable path: `~/.rocky-shield/tasker/shield-tasker`
-3. In Tasker, create a new Profile → Event or State trigger
-4. Add Task → Plugin → Termux:Tasker
-5. Set arguments to one of the commands below
-
-### Tasker Commands
-
-| Command | Description |
-|---------|-------------|
-| `scan` | Run full security scan |
-| `scan-quick` | Quick process + network scan |
-| `monitor-start` | Start real-time monitor |
-| `monitor-stop` | Stop real-time monitor |
-| `autokill-on` | Enable auto-kill |
-| `autokill-off` | Disable auto-kill |
-| `status` | Get full shield status |
-| `alerts` | View recent alerts |
-| `kills` | View recent kills |
-| `lockdown` | EMERGENCY: kill threats, enable autokill, scan everything |
-| `quarantine` | List quarantined files |
-| `restore <filename>` | Restore a quarantined file |
-| `update` | Pull latest from GitHub |
-
-### Recommended Tasker Profiles
-
-**Auto-scan every 6 hours:**
-- Profile: Time → Every 6 hours
-- Task: Termux:Tasker → arguments: `scan-quick`
-
-**Lockdown on USB connection (possible juice jacking):**
-- Profile: State → USB Connected
-- Task: Termux:Tasker → arguments: `lockdown`
-
-**Scan on new WiFi connection:**
-- Profile: State → WiFi Connected
-- Task: Termux:Tasker → arguments: `scan-quick`
-
-**Boot scan:**
-- Profile: Event → System → Device Boot
-- Task: Termux:Tasker → arguments: `monitor-start`
-
-## Auto-Start on Boot
-
-The Termux:Boot script (`~/.termux/boot/rockyshield`) automatically:
-1. Runs a full security scan
-2. Starts the real-time monitor daemon
-3. Starts a **watchdog** that auto-restarts the monitor if it dies
-4. Sends a notification with results
-
-### Watchdog (Always-On Guarantee)
-
-The watchdog is a parent process that watches the monitor. If Termux kills the monitor (memory pressure, background kills, etc.), the watchdog restarts it within 5 seconds. This ensures Shield stays running **24/7** as long as Termux is alive.
-
-Check both are running:
-```bash
-shield-status
-```
-Output:
-```
-Monitor: RUNNING
-Watchdog: RUNNING
-Auto-kill: ON
-```
-
-Both are stopped by `shield-stop`.
+---
 
 ## Architecture
 
 ```
 ~/.rocky-shield/
-├── rockyshield.sh          # Main scanner (8 layers)
-├── monitor.sh              # Real-time daemon (30s loop)
+├── rockyshield.sh          # Main scanner (8 layers, cross-platform)
+├── monitor.sh              # Real-time daemon (30s loop, cross-platform)
 ├── autokill.enabled        # Touch this file to enable auto-kill
-├── shield.pid              # Scanner PID
-├── monitor.pid             # Monitor PID
-├── watchdog.pid            # Watchdog PID (auto-restarts monitor)
-├── tasker/
-│   └── shield-tasker       # Tasker bridge script
+├── authorized.list         # Whitelisted tools
+├── shield.pid / monitor.pid / watchdog.pid
 ├── baseline/
 │   ├── packages.list       # Known-good package state
-│   ├── processes.list      # Known-good process state
 │   └── hashes.sha256       # File integrity hashes
-├── quarantine/             # Quarantined malicious files
+├── quarantine/             # Quarantined suspicious files
 └── logs/
     ├── alerts.log          # All alerts
     ├── kills.log           # All kills/quarantines
     ├── realtime.log        # Monitor daemon log
-    ├── boot_scan.log       # Boot scan results
-    ├── watchdog.log         # Watchdog restart events
+    ├── boot.log / boot_scan.log
+    ├── watchdog.log
     └── scan_*.log          # Individual scan logs
+
+rocky-shield/  (repo root)
+├── rockyshield.sh          # Main scanner
+├── monitor.sh              # Monitor daemon
+├── install.sh              # Cross-platform installer
+├── shield.bat              # Windows CMD/PowerShell launcher
+├── shield.ps1              # PowerShell function wrapper
+├── boot/
+│   └── rockyshield-boot    # Auto-start boot script (cross-platform)
+├── tasker/
+│   └── shield-tasker       # Android Tasker bridge (Termux only)
+└── widget/
+    └── rockyshield-scan    # Termux:Widget shortcut (Termux only)
 ```
+
+---
+
+## Windows-Specific Notes
+
+- **Requires Git for Windows** (Git Bash) as the bash interpreter
+- `shield.bat` lets you run `shield` from any CMD or PowerShell window (add to PATH)
+- `shield.ps1` provides a PowerShell `shield` function you can dot-source in your profile
+- Package audit uses `winget` (preferred) or `wmic` — winget requires Windows 10 1809+
+- Process monitoring uses `tasklist` for Windows-native processes
+- File integrity checks `.exe` and `.dll` files in System32/SysWOW64
+- Persistence checks: Startup folder + `HKCU/HKLM\...\Run` registry keys
+- Notifications use PowerShell balloon-tip toasts (no extra software needed)
+- Auto-kill uses `taskkill /PID <pid> /F`
 
 ## Safety Notes
 
-- Auto-kill defaults to OFF. Enable it after reviewing what gets killed.
+- Auto-kill defaults to **OFF**. Enable it after reviewing what gets killed.
 - Check `~/.rocky-shield/logs/kills.log` regularly for false positives.
-- Restore quarantined files with `shield-task restore <filename>`
+- Restore quarantined files with `shield restore <filename>`
 - Baseline is created on first scan. Re-run `shield` after installing legitimate tools.
+- Authorize known tools with `shield authorize <toolname>` to prevent false positives.
 
 ## License
 

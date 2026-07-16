@@ -1,7 +1,21 @@
-#!/data/data/com.termux/files/usr/bin/bash
-# ROCKY SHIELD v3.0 — Termux Security Monitor
-# Single command interface: shield <subcommand>
+#!/usr/bin/env bash
+# ROCKY SHIELD v3.0 — Cross-Platform Security Monitor
+# Supports: Linux (Termux & native), Windows (Git Bash)
 
+# ═══════════════════════════════════════════
+# OS DETECTION
+# ═══════════════════════════════════════════
+OS_TYPE="linux"
+case "$(uname -s 2>/dev/null)" in
+  MINGW*|MSYS*|CYGWIN*) OS_TYPE="windows" ;;
+  Darwin*)               OS_TYPE="macos"   ;;
+esac
+IS_TERMUX=false
+[ -d "/data/data/com.termux" ] && IS_TERMUX=true
+
+# ═══════════════════════════════════════════
+# PATHS
+# ═══════════════════════════════════════════
 SHIELD_DIR="$HOME/.rocky-shield"
 LOG_DIR="$SHIELD_DIR/logs"
 BASELINE_DIR="$SHIELD_DIR/baseline"
@@ -30,10 +44,191 @@ AUTO_KILL=false
 
 log()   { echo -e "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$SCAN_LOG"; }
 alert() { echo -e "${RED}[ALERT]${NC} $1" | tee -a "$SCAN_LOG" "$ALERT_LOG"; echo; }
-warn()  { echo -e "${YELLOW}[WARN]${NC} $1" | tee -a "$SCAN_LOG"; }
-ok()    { echo -e "${GREEN}[OK]${NC} $1" | tee -a "$SCAN_LOG"; }
-info()  { echo -e "${CYAN}[INFO]${NC} $1" | tee -a "$SCAN_LOG"; }
+warn()  { echo -e "${YELLOW}[WARN]${NC} $1"  | tee -a "$SCAN_LOG"; }
+ok()    { echo -e "${GREEN}[OK]${NC} $1"     | tee -a "$SCAN_LOG"; }
+info()  { echo -e "${CYAN}[INFO]${NC} $1"    | tee -a "$SCAN_LOG"; }
 header(){ echo -e "\n${BOLD}══════════════════════════════════════\n $1\n══════════════════════════════════════${NC}" | tee -a "$SCAN_LOG"; }
+
+# ═══════════════════════════════════════════
+# PLATFORM HELPERS
+# ═══════════════════════════════════════════
+
+# Directories to watch for binary/executable tampering
+get_bin_dirs() {
+  if $IS_TERMUX; then
+    echo "/data/data/com.termux/files/usr/bin"
+    echo "/data/data/com.termux/files/usr/lib"
+  elif [ "$OS_TYPE" = "windows" ]; then
+    echo "C:/Windows/System32"
+    echo "C:/Windows/SysWOW64"
+  else
+    echo "/usr/bin"
+    echo "/usr/local/bin"
+    echo "/bin"
+    echo "/sbin"
+  fi
+}
+
+# Startup/boot persistence directories
+get_boot_dirs() {
+  if $IS_TERMUX; then
+    echo "$HOME/.termux/boot"
+  elif [ "$OS_TYPE" = "windows" ]; then
+    # Git Bash translates %APPDATA% as $APPDATA
+    echo "${APPDATA}/Microsoft/Windows/Start Menu/Programs/Startup"
+    echo "${USERPROFILE}/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"
+  else
+    echo "/etc/init.d"
+    echo "/etc/rc.local"
+    echo "${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+  fi
+}
+
+# Shell profile files to watch for injection
+get_shell_profiles() {
+  if [ "$OS_TYPE" = "windows" ]; then
+    echo "${USERPROFILE}/Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1"
+    echo "${USERPROFILE}/Documents/PowerShell/Microsoft.PowerShell_profile.ps1"
+    echo "$HOME/.bashrc"
+    echo "$HOME/.bash_profile"
+  else
+    echo "$HOME/.bashrc"
+    echo "$HOME/.zshrc"
+    echo "$HOME/.profile"
+    echo "$HOME/.bash_profile"
+  fi
+}
+
+# List installed packages — outputs "name version" per line
+list_packages() {
+  if $IS_TERMUX; then
+    dpkg -l 2>/dev/null | grep '^ii' | awk '{print $2, $3}' | sort
+  elif [ "$OS_TYPE" = "windows" ]; then
+    # Try winget first, fall back to wmic
+    if command -v winget &>/dev/null; then
+      winget list --accept-source-agreements 2>/dev/null | \
+        tail -n +4 | awk 'NF>=2 {print $1, $NF}' | sort
+    else
+      wmic product get Name,Version /FORMAT:CSV 2>/dev/null | \
+        tail -n +2 | awk -F',' 'NF>=3 {gsub(/\r/,""); print $2, $3}' | sort
+    fi
+  else
+    # Native Linux — try dpkg, rpm, pacman in order
+    if command -v dpkg &>/dev/null; then
+      dpkg -l 2>/dev/null | grep '^ii' | awk '{print $2, $3}' | sort
+    elif command -v rpm &>/dev/null; then
+      rpm -qa --queryformat '%{NAME} %{VERSION}\n' 2>/dev/null | sort
+    elif command -v pacman &>/dev/null; then
+      pacman -Q 2>/dev/null | sort
+    fi
+  fi
+}
+
+# Remove a dangerous package
+remove_package() {
+  local pkg="$1"
+  if $IS_TERMUX; then
+    dpkg --purge "$pkg" 2>/dev/null
+  elif [ "$OS_TYPE" = "windows" ]; then
+    winget uninstall --name "$pkg" --silent 2>/dev/null || \
+    wmic product where "Name='$pkg'" call uninstall /nointeractive 2>/dev/null
+  else
+    command -v apt-get &>/dev/null && apt-get -y remove "$pkg" 2>/dev/null && return
+    command -v dnf     &>/dev/null && dnf -y remove "$pkg"     2>/dev/null && return
+    command -v pacman  &>/dev/null && pacman -R --noconfirm "$pkg" 2>/dev/null
+  fi
+}
+
+# List running processes — outputs "pid name cmdline" per line
+list_processes() {
+  if [ "$OS_TYPE" = "windows" ]; then
+    # Use PowerShell to get full process list including command lines
+    powershell.exe -NoProfile -Command \
+      "Get-Process | ForEach-Object { \$id=\$_.Id; \$name=\$_.ProcessName; try { \$cmd=(Get-WmiObject Win32_Process -Filter \"ProcessId=\$id\" -ErrorAction Stop).CommandLine } catch { \$cmd=\$name }; Write-Output \"\$id \$name \$cmd\" }" \
+      2>/dev/null | grep -v '^$' || \
+    tasklist /FO CSV /NH 2>/dev/null | \
+      awk -F'","' '{gsub(/"/,""); print $2, $1, $1}'
+  else
+    ps -eo pid,comm,args --no-headers 2>/dev/null
+  fi
+}
+
+# Kill a process by PID
+do_kill() {
+  local pid="$1"
+  if [ "$OS_TYPE" = "windows" ]; then
+    taskkill /PID "$pid" /F 2>/dev/null
+  else
+    kill -TERM "$pid" 2>/dev/null
+    sleep 1
+    kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null
+  fi
+}
+
+# List TCP listening sockets — outputs address:port per line
+list_listeners() {
+  if [ "$OS_TYPE" = "windows" ]; then
+    netstat -ano 2>/dev/null | grep " LISTENING" | awk '{print $2, $5}'
+  elif command -v ss &>/dev/null; then
+    ss -tlnp 2>/dev/null
+  else
+    netstat -tlnp 2>/dev/null
+  fi
+}
+
+# List established TCP connections
+list_established() {
+  if [ "$OS_TYPE" = "windows" ]; then
+    netstat -ano 2>/dev/null | grep " ESTABLISHED"
+  elif command -v ss &>/dev/null; then
+    ss -tnp 2>/dev/null | grep ESTAB
+  else
+    netstat -tnp 2>/dev/null | grep ESTABLISHED
+  fi
+}
+
+# Extract PID from a listener/connection line
+extract_pid_from_listener() {
+  local line="$1"
+  if [ "$OS_TYPE" = "windows" ]; then
+    echo "$line" | awk '{print $NF}'
+  else
+    echo "$line" | grep -oP 'pid=\K[0-9]+' | head -1
+  fi
+}
+
+# Compute SHA256 of a file
+sha256_file() {
+  local f="$1"
+  if [ "$OS_TYPE" = "windows" ]; then
+    # certutil is available on all Windows versions
+    certutil -hashfile "$f" SHA256 2>/dev/null | grep -v ":" | tr -d ' \r'
+    echo "  $f"
+  else
+    sha256sum "$f" 2>/dev/null
+  fi
+}
+
+# Send a desktop/system notification
+send_notification() {
+  local title="$1" content="$2"
+  if [ "$OS_TYPE" = "windows" ]; then
+    # PowerShell balloon-tip toast (works without admin rights)
+    powershell.exe -NoProfile -WindowStyle Hidden -Command "
+      Add-Type -AssemblyName System.Windows.Forms | Out-Null
+      \$n = New-Object System.Windows.Forms.NotifyIcon
+      \$n.Icon = [System.Drawing.SystemIcons]::Warning
+      \$n.Visible = \$true
+      \$n.ShowBalloonTip(8000, '$title', '$content', [System.Windows.Forms.ToolTipIcon]::Warning)
+      Start-Sleep -Seconds 2
+      \$n.Dispose()
+    " 2>/dev/null &
+  elif command -v termux-notification &>/dev/null; then
+    termux-notification --title "$title" --content "$content" --priority high --id shield-kill
+  elif command -v notify-send &>/dev/null; then
+    notify-send "$title" "$content" 2>/dev/null
+  fi
+}
 
 # ─── Check if package/tool is authorized ───
 is_authorized() {
@@ -55,18 +250,10 @@ kill_suspicious() {
   fi
 
   if [ "$AUTO_KILL" = true ]; then
-    kill -TERM "$pid" 2>/dev/null
-    sleep 1
-    if kill -0 "$pid" 2>/dev/null; then
-      kill -9 "$pid" 2>/dev/null
-      log "FORCE KILLED PID $pid ($name) — $reason"
-    else
-      log "KILLED PID $pid ($name) — $reason"
-    fi
+    do_kill "$pid"
+    log "KILLED PID $pid ($name) — $reason"
     echo "[$(date '+%H:%M:%S')] KILLED PID $pid ($name) — $reason" >> "$KILL_LOG"
-    command -v termux-notification &>/dev/null && \
-      termux-notification --title "🛡️ Shield Killed" \
-        --content "Killed: $name (PID $pid)" --priority high --id shield-kill
+    send_notification "🛡️ Shield Killed" "Killed: $name (PID $pid)"
   else
     warn "Would kill PID $pid ($name) — $reason (auto-kill off)"
   fi
@@ -78,13 +265,15 @@ quarantine_file() {
   [ ! -f "$filepath" ] && return
   local qf="$QUARANTINE_DIR/$(basename "$filepath").$(date +%s)"
   cp "$filepath" "$qf" 2>/dev/null
-  chmod 000 "$qf" 2>/dev/null
+  if [ "$OS_TYPE" = "windows" ]; then
+    icacls "$qf" /deny Everyone:"(F)" 2>/dev/null
+  else
+    chmod 000 "$qf" 2>/dev/null
+  fi
   rm -f "$filepath" 2>/dev/null
   log "QUARANTINED: $filepath → $qf — $reason"
   echo "[$(date '+%H:%M:%S')] QUARANTINED: $filepath — $reason" >> "$KILL_LOG"
-  command -v termux-notification &>/dev/null && \
-    termux-notification --title "🛡️ Quarantined" \
-      --content "$(basename "$filepath") — $reason" --priority high --id shield-quar
+  send_notification "🛡️ Quarantined" "$(basename "$filepath") — $reason"
 }
 
 # ═══════════════════════════════════════════
@@ -94,18 +283,25 @@ quarantine_file() {
 scan_packages() {
   header "PACKAGE AUDIT"
   local pkg_list="$BASELINE_DIR/packages.list"
-  dpkg -l 2>/dev/null | grep '^ii' | awk '{print $2, $3}' | sort > /tmp/shield_cur_pkgs
+
+  if [ "$OS_TYPE" = "windows" ] && ! command -v winget &>/dev/null && ! command -v wmic &>/dev/null; then
+    warn "No supported package manager found on Windows (winget/wmic). Skipping package audit."
+    return
+  fi
+
+  list_packages > /tmp/shield_cur_pkgs
 
   if [ -f "$pkg_list" ]; then
     comm -23 "$pkg_list" /tmp/shield_cur_pkgs | while read -r line; do
-      local pkgname=$(echo "$line" | awk '{print $1}')
+      local pkgname
+      pkgname=$(echo "$line" | awk '{print $1}')
       if is_authorized "$pkgname"; then
         info "Authorized package installed: $pkgname"
       else
         alert "NEW package: $line"
         if echo "$pkgname" | grep -qiE '(hack|exploit|crack|keylogger|sniff|spoof|backdoor|rootkit|trojan|reverse|payload)'; then
           alert "DANGEROUS: $pkgname"
-          [ "$AUTO_KILL" = true ] && dpkg --purge "$pkgname" 2>/dev/null && ok "Removed: $pkgname"
+          [ "$AUTO_KILL" = true ] && remove_package "$pkgname" && ok "Removed: $pkgname"
         fi
       fi
     done
@@ -116,55 +312,110 @@ scan_packages() {
     cp /tmp/shield_cur_pkgs "$pkg_list"
   fi
   grep -iE '(hack|exploit|crack|keylogger|sniff|spoof|backdoor|rootkit|trojan)' /tmp/shield_cur_pkgs | while read -r line; do
-    local pn=$(echo "$line" | awk '{print $1}')
+    local pn
+    pn=$(echo "$line" | awk '{print $1}')
     is_authorized "$pn" || alert "Suspicious package: $line"
   done
 }
 
 scan_network() {
   header "NETWORK MONITOR"
-  if command -v ss &>/dev/null; then
-    ss -tlnp 2>/dev/null | grep -v "127\.0\.0\.1\|::1" | while read -r line; do
-      port=$(echo "$line" | grep -oP ':\K\d+' | tail -1)
-      [ -z "$port" ] && continue
-      pid=$(echo "$line" | grep -oP 'pid=\K[0-9]+' | head -1)
-      [ -n "$pid" ] && kill_suspicious "$pid" "port-$port" "External listener port $port"
-      alert "External listener port $port"
+  if [ "$OS_TYPE" = "windows" ]; then
+    # netstat -ano format: "Proto  Local          Foreign        State        PID"
+    # External listeners: skip ONLY true loopback (127.x.x.x and [::1])
+    # 0.0.0.0 and [::] bind to ALL interfaces and are externally reachable
+    netstat -ano 2>/dev/null | awk '/LISTENING/ {
+      local_addr = $2
+      pid = $NF
+      if (local_addr !~ /^127\./ && local_addr !~ /^\[::1\]/)
+        print pid, local_addr
+    }' | while read -r pid local_addr; do
+      alert "External listener: $local_addr (PID $pid)"
+      [ -n "$pid" ] && kill_suspicious "$pid" "port-$local_addr" "External listener $local_addr"
     done
-    ss -tnp 2>/dev/null | grep ESTAB | grep -E ':(4444|5555|6666|7777|8888|9999|1337|31337|12345|54321) ' | while read -r line; do
-      alert "Suspicious outbound (C2 port): $line"
-      pid=$(echo "$line" | grep -oP 'pid=\K[0-9]+' | head -1)
-      [ -n "$pid" ] && kill_suspicious "$pid" "c2-conn" "C2 connection"
+    # C2 connections: check the Foreign Address field (field 3), not end-of-line
+    # Format: Proto  LocalAddr  ForeignAddr  State  PID
+    # ForeignAddr is "ip:port" — extract the port after the last colon
+    netstat -ano 2>/dev/null | awk '/ESTABLISHED/ {
+      n = split($3, parts, ":")
+      remote_port = parts[n] + 0
+      if (remote_port == 4444 || remote_port == 5555 || remote_port == 6666 ||
+          remote_port == 7777 || remote_port == 8888 || remote_port == 9999 ||
+          remote_port == 1337 || remote_port == 31337 ||
+          remote_port == 12345 || remote_port == 54321)
+        print $NF, $3
+    }' | while read -r pid foreign; do
+      alert "Suspicious outbound (C2 port): $foreign (PID $pid)"
+      [ -n "$pid" ] && kill_suspicious "$pid" "c2-conn" "C2 connection $foreign"
     done
+  else
+    if command -v ss &>/dev/null; then
+      ss -tlnp 2>/dev/null | grep -v "127\.0\.0\.1\|::1" | while read -r line; do
+        local port pid
+        port=$(echo "$line" | grep -oP ':\K\d+' | tail -1)
+        [ -z "$port" ] && continue
+        pid=$(echo "$line" | grep -oP 'pid=\K[0-9]+' | head -1)
+        [ -n "$pid" ] && kill_suspicious "$pid" "port-$port" "External listener port $port"
+        alert "External listener port $port"
+      done
+      ss -tnp 2>/dev/null | grep ESTAB | \
+        grep -E ':(4444|5555|6666|7777|8888|9999|1337|31337|12345|54321) ' | while read -r line; do
+        alert "Suspicious outbound (C2 port): $line"
+        local pid
+        pid=$(echo "$line" | grep -oP 'pid=\K[0-9]+' | head -1)
+        [ -n "$pid" ] && kill_suspicious "$pid" "c2-conn" "C2 connection"
+      done
+    fi
   fi
   ok "Network scan done"
 }
 
 scan_processes() {
   header "PROCESS AUDIT"
-  ps -eo pid,comm,args --no-headers 2>/dev/null > /tmp/shield_cur_procs
-  local SUSPICIOUS='nc$|ncat$|netcat$|nmap$|hydra$|aircrack|ettercap$|john$|hashcat$|sqlmap$|msfconsole$|msfvenom$|xmrig|minerd$|stratum$|slowloris$|hping3$|arpspoof$|dsniff$|reaver$|wifite$'
-  ps -eo pid,comm,args --no-headers 2>/dev/null | grep -iE "$SUSPICIOUS" | while read -r pid comm args; do
+  local SUSPICIOUS='nc\.exe$|ncat\.exe$|netcat$|nmap\.exe$|hydra$|aircrack|ettercap$|john\.exe$|hashcat\.exe$|sqlmap$|msfconsole$|msfvenom$|xmrig|minerd$|stratum$|slowloris$|hping3$|arpspoof$|dsniff$|reaver$|wifite$'
+
+  list_processes > /tmp/shield_cur_procs
+
+  # Malicious tools
+  grep -iE "$SUSPICIOUS" /tmp/shield_cur_procs | while read -r pid comm args; do
     kill_suspicious "$pid" "$comm" "Malicious tool: $comm"
   done
-  ps -eo pid,comm,args --no-headers 2>/dev/null | \
-    grep -iE '(/dev/tcp|/dev/udp|bash -i|sh -i|python.*-c.*socket.*subprocess|perl.*-c.*socket|nc -e|ncat -e)' | \
-    while read -r pid comm args; do
-      kill_suspicious "$pid" "$comm" "Reverse shell: $args"
-    done
-  ps -eo pid,comm,args --no-headers 2>/dev/null | \
-    grep -iE '(xmrig|minerd|stratum|cpuminer|ccminer|ethminer|nicehash)' | \
-    while read -r pid comm args; do
-      kill_suspicious "$pid" "$comm" "Crypto miner: $comm"
-    done
-  local zc=$(ps aux 2>/dev/null | awk '$8 ~ /Z/' | wc -l)
-  [ "$zc" -gt 0 ] && warn "$zc zombie process(es)" || ok "No zombies"
+
+  # Reverse shells
+  grep -iE '(/dev/tcp|/dev/udp|bash -i|sh -i|python.*-c.*socket.*subprocess|perl.*-c.*socket|nc -e|ncat -e)' \
+    /tmp/shield_cur_procs | while read -r pid comm args; do
+    kill_suspicious "$pid" "$comm" "Reverse shell: $args"
+  done
+
+  # Crypto miners
+  grep -iE '(xmrig|minerd|stratum|cpuminer|ccminer|ethminer|nicehash)' \
+    /tmp/shield_cur_procs | while read -r pid comm args; do
+    kill_suspicious "$pid" "$comm" "Crypto miner: $comm"
+  done
+
+  if [ "$OS_TYPE" != "windows" ]; then
+    local zc
+    zc=$(ps aux 2>/dev/null | awk '$8 ~ /Z/' | wc -l)
+    [ "$zc" -gt 0 ] && warn "$zc zombie process(es)" || ok "No zombies"
+  fi
 }
 
 scan_persistence() {
   header "PERSISTENCE CHECK"
-  if command -v crontab &>/dev/null; then
-    local ce=$(crontab -l 2>/dev/null)
+
+  # ── Cron / Task Scheduler ──
+  if [ "$OS_TYPE" = "windows" ]; then
+    info "Checking Windows Task Scheduler..."
+    schtasks /Query /FO CSV /NH 2>/dev/null | while IFS=',' read -r name next_run status; do
+      name=$(echo "$name" | tr -d '"')
+      if echo "$name" | grep -qiE '(hack|exploit|crack|keylogger|miner|backdoor|trojan|payload|rat )'; then
+        alert "Suspicious scheduled task: $name"
+        [ "$AUTO_KILL" = true ] && schtasks /Delete /TN "$name" /F 2>/dev/null && ok "Deleted task: $name"
+      fi
+    done
+  elif command -v crontab &>/dev/null; then
+    local ce
+    ce=$(crontab -l 2>/dev/null)
     if [ -n "$ce" ] && ! echo "$ce" | grep -q "^no crontab"; then
       echo "$ce" | while read -r line; do
         echo "  ⏰ $line" | tee -a "$SCAN_LOG"
@@ -177,17 +428,43 @@ scan_persistence() {
       ok "No crontab entries"
     fi
   fi
-  local bd="$HOME/.termux/boot"
-  [ -d "$bd" ] && find "$bd" -type f 2>/dev/null | while read -r f; do
-    if grep -qiE '(curl.*\|.*bash|wget.*\|.*bash|/dev/tcp|rm -rf /)' "$f" 2>/dev/null; then
-      alert "Malicious boot script: $f"
-      quarantine_file "$f" "Malicious boot script"
+
+  # ── Boot scripts / Startup folder ──
+  while IFS= read -r bd; do
+    [ -d "$bd" ] || continue
+    find "$bd" -type f 2>/dev/null | while read -r f; do
+      if grep -qiE '(curl.*\|.*bash|wget.*\|.*bash|/dev/tcp|rm -rf /|powershell.*-enc|mshta|regsvr32|rundll32.*http)' "$f" 2>/dev/null; then
+        alert "Malicious startup script: $f"
+        quarantine_file "$f" "Malicious startup script"
+      fi
+    done
+  done < <(get_boot_dirs)
+
+  # ── Shell / PowerShell profiles ──
+  while IFS= read -r rc; do
+    [ -f "$rc" ] || continue
+    if grep -qiE '(curl.*\|.*bash|wget.*\|.*bash|/dev/tcp|nc -e|base64.*decode.*bash|eval.*base64|Invoke-Expression|IEX.*http|powershell.*-enc)' "$rc" 2>/dev/null; then
+      alert "Injected shell profile: $rc"
+      quarantine_file "$rc" "Profile injection"
     fi
-  done
-  for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
-    [ -f "$rc" ] && grep -qiE '(curl.*\|.*bash|wget.*\|.*bash|/dev/tcp|nc -e|base64.*decode.*bash|eval.*base64)' "$rc" 2>/dev/null && \
-      { alert "Injected shell profile: $rc"; quarantine_file "$rc" "Profile injection"; }
-  done
+  done < <(get_shell_profiles)
+
+  # ── Windows Registry run keys (Windows only) ──
+  if [ "$OS_TYPE" = "windows" ]; then
+    info "Checking Registry run keys..."
+    local reg_keys=(
+      "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+      "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+    )
+    for key in "${reg_keys[@]}"; do
+      reg query "$key" 2>/dev/null | grep -v "^$\|^HKEY" | while read -r line; do
+        if echo "$line" | grep -qiE '(powershell.*-enc|mshta|wscript|cscript|regsvr32.*http|rundll32.*http|cmd.*\/c.*http)'; then
+          alert "Suspicious registry run entry: $line"
+        fi
+      done
+    done
+  fi
+
   ok "Persistence scan done"
 }
 
@@ -195,55 +472,114 @@ scan_integrity() {
   header "FILE INTEGRITY"
   local hf="$BASELINE_DIR/hashes.sha256"
   local ch="/tmp/shield_cur_hash"
-  for p in /data/data/com.termux/files/usr/bin /data/data/com.termux/files/usr/lib; do
-    [ -d "$p" ] && find "$p" -type f -executable 2>/dev/null | head -500 | while read -r f; do sha256sum "$f" 2>/dev/null; done
-  done | sort > "$ch"
+  > "$ch"
+
+  while IFS= read -r p; do
+    [ -d "$p" ] || continue
+    if [ "$OS_TYPE" = "windows" ]; then
+      find "$p" -type f -name "*.exe" -o -name "*.dll" 2>/dev/null | head -200 | while read -r f; do
+        sha256_file "$f" 2>/dev/null
+      done
+    else
+      find "$p" -type f -executable 2>/dev/null | head -500 | while read -r f; do
+        sha256sum "$f" 2>/dev/null
+      done
+    fi
+  done < <(get_bin_dirs) | sort > "$ch"
+
   if [ -f "$hf" ]; then
-    local changed=$(comm -23 <(sort "$hf") <(sort "$ch"))
-    [ -n "$changed" ] && { alert "MODIFIED files:"; echo "$changed" | while read -r l; do echo "  ✏️  $l"; done; } || ok "No file tampering"
+    local changed
+    changed=$(comm -23 <(sort "$hf") <(sort "$ch"))
+    [ -n "$changed" ] && {
+      alert "MODIFIED files:"
+      echo "$changed" | while read -r l; do echo "  ✏️  $l"; done
+    } || ok "No file tampering"
     cp "$ch" "$hf"
   else
     info "Creating integrity baseline ($(wc -l < "$ch") files)"
     cp "$ch" "$hf"
   fi
-  find /data/data/com.termux/files/usr -name ".*" -type f -executable 2>/dev/null | while read -r f; do
-    alert "Hidden executable: $f"; quarantine_file "$f" "Hidden executable"
-  done
+
+  # Check for hidden executables (Linux/Termux)
+  if ! [ "$OS_TYPE" = "windows" ]; then
+    while IFS= read -r p; do
+      [ -d "$p" ] || continue
+      find "$p" -name ".*" -type f -executable 2>/dev/null | while read -r f; do
+        alert "Hidden executable: $f"
+        quarantine_file "$f" "Hidden executable"
+      done
+    done < <(get_bin_dirs)
+  fi
 }
 
 scan_permissions() {
   header "PERMISSION AUDIT"
-  local ww=$(find /data/data/com.termux/files/usr/bin -type f -perm -002 2>/dev/null | head -20)
-  if [ -n "$ww" ]; then
-    echo "$ww" | while read -r f; do chmod o-w "$f" 2>/dev/null && ok "Fixed: $f"; done
+  if [ "$OS_TYPE" = "windows" ]; then
+    info "Checking for world-writable executables in System32..."
+    # Check for executables writable by non-admin users (Everyone group)
+    icacls "C:/Windows/System32" 2>/dev/null | grep -iE "Everyone.*\(F\)|Everyone.*\(W\)|Everyone.*\(M\)" | head -20 | while read -r line; do
+      warn "World-writable system file: $line"
+    done
+    ok "Permission audit done (Windows)"
   else
-    ok "No world-writable executables"
-  fi
-  local suid=$(find /data/data/com.termux/files/usr -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null | head -20)
-  if [ -n "$suid" ]; then
-    echo "$suid" | while read -r f; do chmod u-s,g-s "$f" 2>/dev/null && ok "Removed SUID: $f"; done
-  else
-    ok "No unexpected SUID/SGID"
+    while IFS= read -r p; do
+      [ -d "$p" ] || continue
+      local ww
+      ww=$(find "$p" -type f -perm -002 2>/dev/null | head -20)
+      if [ -n "$ww" ]; then
+        echo "$ww" | while read -r f; do chmod o-w "$f" 2>/dev/null && ok "Fixed world-writable: $f"; done
+      else
+        ok "No world-writable executables in $p"
+      fi
+      local suid
+      suid=$(find "$p" -type f \( -perm -4000 -o -perm -2000 \) 2>/dev/null | head -20)
+      if [ -n "$suid" ]; then
+        echo "$suid" | while read -r f; do chmod u-s,g-s "$f" 2>/dev/null && ok "Removed SUID: $f"; done
+      fi
+    done < <(get_bin_dirs)
   fi
 }
 
 scan_scripts() {
   header "SCRIPT PACKAGE AUDIT"
   if command -v pip &>/dev/null; then
-    pip list --format=freeze 2>/dev/null | grep -iE '(backdoor|exploit|hack|keylogger|steal|trojan|evil|malicious)' | while read -r line; do
-      alert "Suspicious pip: $line"
-      local pn=$(echo "$line" | cut -d= -f1)
-      [ "$AUTO_KILL" = true ] && pip uninstall -y "$pn" 2>/dev/null && ok "Removed: $pn"
+    pip list --format=freeze 2>/dev/null | \
+      grep -iE '(backdoor|exploit|hack|keylogger|steal|trojan|evil|malicious)' | while read -r line; do
+      alert "Suspicious pip package: $line"
+      local pn
+      pn=$(echo "$line" | cut -d= -f1)
+      [ "$AUTO_KILL" = true ] && pip uninstall -y "$pn" 2>/dev/null && ok "Removed pip: $pn"
     done
     info "pip packages: $(pip list 2>/dev/null | tail -n +3 | wc -l)"
+  fi
+  if command -v npm &>/dev/null; then
+    npm list -g --depth=0 2>/dev/null | \
+      grep -iE '(backdoor|exploit|hack|keylogger|trojan|malicious)' | while read -r line; do
+      alert "Suspicious npm package: $line"
+    done
   fi
 }
 
 scan_files() {
   header "SUSPICIOUS FILE SCAN"
-  for sd in "$HOME" /data/data/com.termux/files/usr/bin /data/data/com.termux/files/usr/etc; do
-    [ -d "$sd" ] && find "$sd" \( -name "*.sh" -o -name "*.py" -o -name "*.js" -o -name "*.pl" \) 2>/dev/null | head -100 | while read -r f; do
-      if grep -qiE '(curl.*\|.*bash|wget.*\|.*bash|/dev/tcp|nc -e|ncat -e|reverse.shell|python.*-c.*import.*socket.*subprocess|base64.*decode.*bash|eval.*base64)' "$f" 2>/dev/null; then
+  local scan_dirs=()
+
+  if $IS_TERMUX; then
+    scan_dirs=("$HOME" "/data/data/com.termux/files/usr/bin" "/data/data/com.termux/files/usr/etc")
+  elif [ "$OS_TYPE" = "windows" ]; then
+    scan_dirs=("$HOME" "${APPDATA}" "${TEMP:-/tmp}" "${USERPROFILE}/Downloads")
+  else
+    scan_dirs=("$HOME" "/tmp" "/var/tmp")
+  fi
+
+  for sd in "${scan_dirs[@]}"; do
+    [ -d "$sd" ] || continue
+    find "$sd" \( -name "*.sh" -o -name "*.py" -o -name "*.js" -o -name "*.pl" \
+                 -o -name "*.ps1" -o -name "*.bat" -o -name "*.vbs" \) \
+      2>/dev/null | head -100 | while read -r f; do
+      if grep -qiE \
+        '(curl.*\|.*bash|wget.*\|.*bash|/dev/tcp|nc -e|ncat -e|reverse.shell|python.*-c.*import.*socket.*subprocess|base64.*decode.*bash|eval.*base64|Invoke-Expression.*http|IEX.*\(New-Object|mshta.*http|regsvr32.*\/s.*http)' \
+        "$f" 2>/dev/null; then
         alert "Malicious pattern in: $f"
         quarantine_file "$f" "Malicious code pattern"
       fi
@@ -254,16 +590,20 @@ scan_files() {
 
 generate_report() {
   header "SCAN SUMMARY"
-  local ac=$(grep -c '\[ALERT\]' "$SCAN_LOG" 2>/dev/null || echo 0)
-  local wc=$(grep -c '\[WARN\]' "$SCAN_LOG" 2>/dev/null || echo 0)
-  local oc=$(grep -c '\[OK\]' "$SCAN_LOG" 2>/dev/null || echo 0)
-  local kc=$(grep -c 'KILLED\|QUARANTINED' "$KILL_LOG" 2>/dev/null || echo 0)
+  local ac wc_ oc kc
+  # grep -c already outputs "0" when no match (exit 1); avoid "|| echo 0" which
+  # would double-print, producing "0\n0" and breaking integer comparisons.
+  ac=$(grep -c '\[ALERT\]'           "$SCAN_LOG" 2>/dev/null) || ac=0
+  wc_=$(grep -c '\[WARN\]'           "$SCAN_LOG" 2>/dev/null) || wc_=0
+  oc=$(grep -c '\[OK\]'              "$SCAN_LOG" 2>/dev/null) || oc=0
+  kc=$(grep -c 'KILLED\|QUARANTINED' "$KILL_LOG" 2>/dev/null) || kc=0
   echo -e "${BOLD}Results:${NC}"
   echo -e "  ${RED}Alerts:   $ac${NC}"
-  echo -e "  ${YELLOW}Warnings: $wc${NC}"
+  echo -e "  ${YELLOW}Warnings: $wc_${NC}"
   echo -e "  ${GREEN}Passed:   $oc${NC}"
   echo -e "  ${RED}Killed:   $kc${NC}"
   echo -e "  Auto-kill: $([ "$AUTO_KILL" = true ] && echo -e "${GREEN}ON${NC}" || echo -e "${YELLOW}OFF${NC}")"
+  echo -e "  Platform:  $OS_TYPE$(  $IS_TERMUX && echo ' (Termux)')"
   echo -e "\n  Log: $SCAN_LOG"
   [ "$ac" -gt 0 ] && echo -e "\n${RED}${BOLD}⚠️  ALERTS FOUND — REVIEW LOGS${NC}" || echo -e "\n${GREEN}${BOLD}✓ SYSTEM CLEAN${NC}"
 }
@@ -272,108 +612,73 @@ generate_report() {
 # MONITOR (real-time daemon)
 # ═══════════════════════════════════════════
 start_monitor() {
-  nohup bash -c '
-    SHIELD_DIR="$HOME/.rocky-shield"
-    LOG="$SHIELD_DIR/logs/realtime.log"
-    KILL_LOG="$SHIELD_DIR/logs/kills.log"
-    PID_FILE="$SHIELD_DIR/monitor.pid"
-    AK_FILE="$SHIELD_DIR/autokill.enabled"
-    AUTH_FILE="$SHIELD_DIR/authorized.list"
-    echo $$ > "$PID_FILE"
-    AK=false; [ -f "$AK_FILE" ] && AK=true
-    dpkg -l 2>/dev/null | grep "^ii" | awk "{print \$2}" | sort > /tmp/sh_rt_pkgs
-    ss -tlnp 2>/dev/null | awk "{print \$4}" | sort > /tmp/sh_rt_listen 2>/dev/null || touch /tmp/sh_rt_listen
-    log() { echo "[$(date +%H:%M:%S)] $1" >> "$LOG"; }
-    is_auth() { grep -qi "^$1$" "$AUTH_FILE" 2>/dev/null; }
-    kill_it() {
-      local pid="$1" name="$2" reason="$3"
-      [ -z "$pid" ] || [ "$pid" = "$$" ] || [ "$pid" = "1" ] && return
-      is_auth "$name" && { log "SKIPPED auth: $name (PID $pid)"; return; }
-      if [ "$AK" = true ]; then
-        kill -TERM "$pid" 2>/dev/null; sleep 1
-        kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null && log "FORCE KILLED $pid ($name) — $reason"
-        kill -0 "$pid" 2>/dev/null || log "KILLED $pid ($name) — $reason"
-        echo "[$(date +%H:%M:%S)] KILLED $pid ($name) — $reason" >> "$KILL_LOG"
-        command -v termux-notification &>/dev/null && termux-notification --title "🛡️ Killed" --content "$name (PID $pid)" --priority high --id shield-kill
-      else
-        log "WOULD KILL $pid ($name) — $reason"
-      fi
-    }
-    log "Monitor started (PID: $$, auto-kill: $AK)"
-    while true; do
-      sleep 30
-      AK=false; [ -f "$AK_FILE" ] && AK=true
-      # New packages
-      dpkg -l 2>/dev/null | grep "^ii" | awk "{print \$2}" | sort > /tmp/sh_new_pkgs
-      comm -23 /tmp/sh_new_pkgs /tmp/sh_rt_pkgs | while read -r p; do
-        log "NEW PKG: $p"
-        echo "$p" | grep -qiE "(hack|exploit|crack|keylogger|backdoor|rootkit|trojan|payload)" && {
-          log "DANGEROUS PKG: $p"
-          [ "$AK" = true ] && dpkg --purge "$p" 2>/dev/null && log "REMOVED: $p"
-          command -v termux-notification &>/dev/null && termux-notification --title "🛡️ Dangerous Pkg" --content "$p" --priority high --id shield-pkg
-        }
+  local monitor_script
+  # Prefer a separate monitor.sh if it exists alongside this script
+  monitor_script="$(cd "$(dirname "$0")" && pwd)/monitor.sh"
+  if [ ! -f "$monitor_script" ]; then
+    monitor_script="$SHIELD_DIR/monitor.sh"
+  fi
+
+  if [ -f "$monitor_script" ]; then
+    nohup bash "$monitor_script" > /dev/null 2>&1 &
+    echo $! > "$MON_PID_FILE"
+  else
+    # Inline fallback monitor
+    nohup bash -c '
+      SHIELD_DIR="$HOME/.rocky-shield"
+      LOG="$SHIELD_DIR/logs/realtime.log"
+      KILL_LOG="$SHIELD_DIR/logs/kills.log"
+      PID_FILE="$SHIELD_DIR/monitor.pid"
+      AK_FILE="$SHIELD_DIR/autokill.enabled"
+      echo $$ > "$PID_FILE"
+      log() { echo "[$(date +%H:%M:%S)] $1" >> "$LOG"; }
+      log "Inline monitor started (PID: $$)"
+      while true; do
+        sleep 30
+        AK=false; [ -f "$AK_FILE" ] && AK=true
+        SUSP="nc\.exe$|ncat\.exe$|netcat$|nmap$|hydra$|xmrig|minerd$|msfconsole$"
+        if command -v tasklist &>/dev/null; then
+          tasklist /FO CSV /NH 2>/dev/null | awk -F"," "{gsub(/\"/,\"\"); print \$2, \$1, \$1}" | \
+            grep -iE "$SUSP" | while read -r pid comm args; do
+            log "SUSPICIOUS: $comm (PID $pid)"
+            [ "$AK" = true ] && taskkill /PID "$pid" /F 2>/dev/null && log "KILLED $pid"
+          done
+        else
+          ps -eo pid,comm,args --no-headers 2>/dev/null | grep -iE "$SUSP" | while read -r pid comm args; do
+            log "SUSPICIOUS: $comm (PID $pid)"
+            [ "$AK" = true ] && kill -9 "$pid" 2>/dev/null && log "KILLED $pid"
+          done
+        fi
       done
-      mv /tmp/sh_new_pkgs /tmp/sh_rt_pkgs
-      # Malicious processes
-      SUSP="nc$|ncat$|netcat$|nmap$|hydra$|aircrack|ettercap$|john$|hashcat$|sqlmap$|msfconsole$|msfvenom$|xmrig|minerd$|stratum$|slowloris$|hping3$|arpspoof$|dsniff$|reaver$|wifite$"
-      ps -eo pid,comm,args --no-headers 2>/dev/null | grep -iE "$SUSP" | while read -r pid comm args; do kill_it "$pid" "$comm" "Malicious tool"; done
-      ps -eo pid,comm,args --no-headers 2>/dev/null | grep -iE "(/dev/tcp|/dev/udp|bash -i|sh -i|python.*-c.*socket.*subprocess|nc -e|ncat -e)" | while read -r pid comm args; do kill_it "$pid" "$comm" "Reverse shell"; done
-      ps -eo pid,comm,args --no-headers 2>/dev/null | grep -iE "(xmrig|minerd|stratum|cpuminer|ccminer|ethminer|nicehash)" | while read -r pid comm args; do kill_it "$pid" "$comm" "Crypto miner"; done
-      # New listeners
-      ss -tlnp 2>/dev/null | awk "{print \$4}" | sort > /tmp/sh_new_listen 2>/dev/null || touch /tmp/sh_new_listen
-      comm -23 /tmp/sh_new_listen /tmp/sh_rt_listen | while read -r port; do
-        [ -z "$port" ] && continue
-        echo "$port" | grep -qvE "127\.0\.0\.1|::1" && {
-          log "NEW LISTENER: $port"
-          pid=$(ss -tlnp 2>/dev/null | grep "$port" | grep -oP "pid=\K[0-9]+" | head -1)
-          [ -n "$pid" ] && kill_it "$pid" "listener-$port" "External listener"
-        }
-      done
-      mv /tmp/sh_new_listen /tmp/sh_rt_listen
-      # C2 outbound
-      ss -tnp 2>/dev/null | grep ESTAB | grep -E ":(4444|5555|6666|7777|8888|9999|1337|31337|12345|54321) " | while read -r line; do
-        pid=$(echo "$line" | grep -oP "pid=\K[0-9]+" | head -1)
-        [ -n "$pid" ] && kill_it "$pid" "c2" "C2 connection"
-      done
-      # Boot/profile tampering
-      for f in "$HOME/.termux/boot/"*; do
-        [ -f "$f" ] && [ "$f" -nt "$PID_FILE" ] 2>/dev/null && {
-          grep -qiE "(curl.*\|.*bash|wget.*\|.*bash|/dev/tcp|nc -e)" "$f" 2>/dev/null && {
-            qf="$SHIELD_DIR/quarantine/$(basename "$f").$(date +%s)"
-            cp "$f" "$qf" 2>/dev/null; chmod 000 "$qf"; rm -f "$f"
-            log "QUARANTINED boot script: $f"
-          }
-        }
-      done
-      for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
-        [ -f "$rc" ] && [ "$rc" -nt "$PID_FILE" ] 2>/dev/null && {
-          grep -qiE "(curl.*\|.*bash|wget.*\|.*bash|/dev/tcp|nc -e|reverse)" "$rc" 2>/dev/null && {
-            qf="$SHIELD_DIR/quarantine/$(basename "$rc").$(date +%s)"
-            cp "$rc" "$qf" 2>/dev/null; chmod 000 "$qf"; rm -f "$rc"
-            log "QUARANTINED profile: $rc"
-          }
-        }
-      done
-    done
-  ' > /dev/null 2>&1 &
-  echo $! > "$MON_PID_FILE"
+    ' > /dev/null 2>&1 &
+    echo $! > "$MON_PID_FILE"
+  fi
   echo -e "${GREEN}✓ Monitor started (PID: $(cat "$MON_PID_FILE"))${NC}"
 }
 
 stop_monitor() {
   local stopped=""
   if [ -f "$MON_PID_FILE" ]; then
-    local mpid=$(cat "$MON_PID_FILE")
-    kill "$mpid" 2>/dev/null && stopped="monitor"
+    local mpid
+    mpid=$(cat "$MON_PID_FILE")
+    if [ "$OS_TYPE" = "windows" ]; then
+      taskkill /PID "$mpid" /F 2>/dev/null && stopped="monitor"
+    else
+      kill "$mpid" 2>/dev/null && stopped="monitor"
+    fi
     rm -f "$MON_PID_FILE"
   fi
   if [ -f "$WATCHDOG_PID_FILE" ]; then
-    local wpid=$(cat "$WATCHDOG_PID_FILE")
-    kill "$wpid" 2>/dev/null && stopped="$stopped watchdog"
+    local wpid
+    wpid=$(cat "$WATCHDOG_PID_FILE")
+    if [ "$OS_TYPE" = "windows" ]; then
+      taskkill /PID "$wpid" /F 2>/dev/null && stopped="$stopped watchdog"
+    else
+      kill "$wpid" 2>/dev/null && stopped="$stopped watchdog"
+    fi
     rm -f "$WATCHDOG_PID_FILE"
   fi
-  # Also kill any leftover monitor processes
-  pkill -f "shield.*monitor" 2>/dev/null
+  pkill -f "shield.*monitor" 2>/dev/null || true
   [ -n "$stopped" ] && echo -e "${GREEN}✓ Stopped: $stopped${NC}" || echo -e "${YELLOW}No monitor running${NC}"
 }
 
@@ -389,8 +694,8 @@ echo "  ██████╔╝██║   ██║██║     ████�
 echo "  ██╔══██╗██║   ██║██║     ██╔═██╗   ╚██╔╝  "
 echo "  ██║  ██║╚██████╔╝╚██████╗██║  ██╗   ██║   "
 echo "  ╚═╝  ╚═╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝   ╚═╝   "
-echo -e "  ${CYAN}SHIELD v3.0 — Termux Security${NC}${NC}"
-echo -e "  $(date) | Auto-kill: $([ "$AUTO_KILL" = true ] && echo ON || echo OFF)${NC}"
+echo -e "  ${CYAN}SHIELD v3.0 — Cross-Platform Security${NC}${NC}"
+echo -e "  $(date) | Platform: $OS_TYPE$($IS_TERMUX && echo ' (Termux)') | Auto-kill: $([ "$AUTO_KILL" = true ] && echo ON || echo OFF)${NC}"
 echo ""
 
 case "${1:-full}" in
@@ -431,6 +736,7 @@ case "${1:-full}" in
     ;;
   status)
     echo -e "${BOLD}Shield Status:${NC}"
+    echo -e "  Platform:  $OS_TYPE$($IS_TERMUX && echo ' (Termux)')"
     if [ -f "$MON_PID_FILE" ] && kill -0 "$(cat "$MON_PID_FILE")" 2>/dev/null; then
       echo -e "  Monitor:  ${GREEN}RUNNING${NC} (PID $(cat "$MON_PID_FILE"))"
     else
@@ -442,9 +748,12 @@ case "${1:-full}" in
       echo -e "  Watchdog: ${RED}STOPPED${NC}"
     fi
     echo -e "  Auto-kill: $([ "$AUTO_KILL" = true ] && echo -e "${GREEN}ON${NC}" || echo -e "${YELLOW}OFF${NC}")"
-    echo -e "  Authorized: $(wc -l < "$AUTH_FILE" 2>/dev/null || echo 0) tools"
-    echo -e "  Alerts: $(grep -c '\[ALERT\]' "$ALERT_LOG" 2>/dev/null || echo 0)"
-    echo -e "  Kills:  $(grep -c 'KILLED\|QUARANTINED' "$KILL_LOG" 2>/dev/null || echo 0)"
+    _auth=$(wc -l < "$AUTH_FILE" 2>/dev/null) || _auth=0
+    _alerts=$(grep -c '\[ALERT\]' "$ALERT_LOG" 2>/dev/null) || _alerts=0
+    _kills=$(grep -c 'KILLED\|QUARANTINED' "$KILL_LOG" 2>/dev/null) || _kills=0
+    echo -e "  Authorized: ${_auth} tools"
+    echo -e "  Alerts: ${_alerts}"
+    echo -e "  Kills:  ${_kills}"
     ;;
 
   # ── Auto-kill toggle ──
@@ -460,12 +769,12 @@ case "${1:-full}" in
   authorize)
     if [ -z "$2" ]; then
       echo -e "${BOLD}Authorized tools:${NC}"
-      cat "$AUTH_FILE" 2>/dev/null | while read -r t; do echo "  ✓ $t"; done
+      while read -r t; do echo "  ✓ $t"; done < "$AUTH_FILE"
       echo ""
       echo "Usage: shield authorize <toolname>"
       echo "Example: shield authorize nmap"
     else
-      local tool=$(echo "$2" | tr '[:upper:]' '[:lower:]')
+      tool=$(echo "$2" | tr '[:upper:]' '[:lower:]')
       if is_authorized "$tool"; then
         echo -e "${YELLOW}$tool is already authorized${NC}"
       else
@@ -480,11 +789,11 @@ case "${1:-full}" in
   revoke)
     if [ -z "$2" ]; then
       echo -e "${BOLD}Authorized tools:${NC}"
-      cat "$AUTH_FILE" 2>/dev/null | while read -r t; do echo "  ✓ $t"; done
+      while read -r t; do echo "  ✓ $t"; done < "$AUTH_FILE"
       echo ""
       echo "Usage: shield revoke <toolname>"
     else
-      local tool=$(echo "$2" | tr '[:upper:]' '[:lower:]')
+      tool=$(echo "$2" | tr '[:upper:]' '[:lower:]')
       if is_authorized "$tool"; then
         sed -i "/^${tool}$/d" "$AUTH_FILE"
         echo -e "${RED}✓ Revoked: $tool${NC}"
@@ -516,11 +825,15 @@ case "${1:-full}" in
       echo "Usage: shield restore <filename>"
       ls "$QUARANTINE_DIR" 2>/dev/null
     else
-      local qf=$(find "$QUARANTINE_DIR" -name "$2*" -type f 2>/dev/null | head -1)
+      qf=$(find "$QUARANTINE_DIR" -name "$2*" -type f 2>/dev/null | head -1)
       if [ -n "$qf" ]; then
-        local orig="$HOME/$(basename "$2")"
+        orig="$HOME/$(basename "$2")"
         cp "$qf" "$orig" 2>/dev/null
-        chmod 644 "$orig" 2>/dev/null
+        if [ "$OS_TYPE" = "windows" ]; then
+          icacls "$orig" /reset 2>/dev/null
+        else
+          chmod 644 "$orig" 2>/dev/null
+        fi
         echo -e "${GREEN}✓ Restored: $orig${NC}"
       else
         echo -e "${RED}Not found in quarantine${NC}"
@@ -560,6 +873,8 @@ case "${1:-full}" in
     echo "    shield logs               View alerts + kills"
     echo "    shield quarantine         List quarantined files"
     echo "    shield restore <file>     Restore quarantined file"
+    echo ""
+    echo -e "  ${CYAN}Platform: $OS_TYPE$($IS_TERMUX && echo ' (Termux)')${NC}"
     ;;
 
   *)

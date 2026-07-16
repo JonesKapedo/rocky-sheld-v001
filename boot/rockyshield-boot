@@ -1,36 +1,53 @@
-#!/data/data/com.termux/files/usr/bin/bash
-# Termux:Boot — Rocky Shield v3.0 auto-start
-# Lives at: ~/.termux/boot/rockyshield
+#!/usr/bin/env bash
+# ROCKY SHIELD v3.0 — Auto-start Boot Script
+#
+# Termux:   Place at ~/.termux/boot/rockyshield  (requires Termux:Boot app)
+# Linux:    Add to systemd or crontab @reboot
+# Windows:  Add a shortcut in the Startup folder, or use Task Scheduler
+#           Target: bash.exe  Arguments: "C:\path\to\boot\rockyshield-boot"
+
+# ─── OS Detection ───
+OS_TYPE="linux"
+case "$(uname -s 2>/dev/null)" in
+  MINGW*|MSYS*|CYGWIN*) OS_TYPE="windows" ;;
+  Darwin*)               OS_TYPE="macos"   ;;
+esac
+IS_TERMUX=false
+[ -d "/data/data/com.termux" ] && IS_TERMUX=true
 
 SHIELD_DIR="$HOME/.rocky-shield"
 LOG_DIR="$SHIELD_DIR/logs"
 mkdir -p "$LOG_DIR"
 
-# Wait for Termux to fully initialize
-sleep 20
+# ─── Wait for system to settle ───
+if $IS_TERMUX; then
+  sleep 20   # Termux needs extra time after boot
+elif [ "$OS_TYPE" = "windows" ]; then
+  sleep 10
+else
+  sleep 5
+fi
 
-# Check dependencies
-for cmd in dpkg ps ss; do
+# ─── Dependency check ───
+for cmd in bash grep awk; do
   if ! command -v "$cmd" &>/dev/null; then
     echo "[$(date)] ERROR: $cmd not found" >> "$LOG_DIR/boot_error.log"
     exit 1
   fi
 done
 
-# Run full boot scan
-"$SHIELD_DIR/rockyshield.sh" full >> "$LOG_DIR/boot_scan.log" 2>&1
+# ─── Run full boot scan ───
+bash "$SHIELD_DIR/rockyshield.sh" full >> "$LOG_DIR/boot_scan.log" 2>&1
 
-# Start monitor with watchdog (auto-restart if killed)
+# ─── Start monitor with watchdog (auto-restart if killed) ───
 nohup bash -c '
   SHIELD_DIR="$HOME/.rocky-shield"
+  WATCHDOG_PID_FILE="$SHIELD_DIR/watchdog.pid"
+  echo $$ > "$WATCHDOG_PID_FILE"
   while true; do
-    if [ -f "$SHIELD_DIR/rockyshield.sh" ]; then
-      "$SHIELD_DIR/rockyshield.sh" start
-      sleep 2
-      MON_PID=$(cat "$SHIELD_DIR/monitor.pid" 2>/dev/null)
-      if [ -n "$MON_PID" ]; then
-        wait $MON_PID 2>/dev/null
-      fi
+    if [ -f "$SHIELD_DIR/monitor.sh" ]; then
+      bash "$SHIELD_DIR/monitor.sh" &
+      wait $! 2>/dev/null
       echo "[$(date)] Monitor died, restarting in 5s..." >> "$SHIELD_DIR/logs/watchdog.log"
     fi
     sleep 5
@@ -39,21 +56,30 @@ nohup bash -c '
 
 echo $! > "$SHIELD_DIR/watchdog.pid"
 
-# Notification
-if command -v termux-notification &>/dev/null; then
-  ALERTS=$(grep -c '\[ALERT\]' "$LOG_DIR/boot_scan.log" 2>/dev/null || echo 0)
-  KILLS=$(grep -c 'KILLED\|QUARANTINED' "$LOG_DIR/kills.log" 2>/dev/null || echo 0)
-  if [ "$ALERTS" -gt 0 ] || [ "$KILLS" -gt 0 ]; then
-    termux-notification \
-      --title "🛡️ Shield Boot Scan" \
-      --content "$ALERTS alerts, $KILLS killed. Monitor active." \
-      --priority high --id rockyshield
-  else
-    termux-notification \
-      --title "🛡️ Shield Active" \
-      --content "System clean. Monitor + watchdog running." \
-      --priority default --id rockyshield
-  fi
+# ─── Boot notification ───
+ALERTS=$(grep -c '\[ALERT\]' "$LOG_DIR/boot_scan.log" 2>/dev/null || echo 0)
+KILLS=$(grep -c 'KILLED\|QUARANTINED' "$LOG_DIR/kills.log" 2>/dev/null || echo 0)
+NOTIF_MSG="$ALERTS alerts, $KILLS killed. Monitor active."
+[ "$ALERTS" -eq 0 ] && [ "$KILLS" -eq 0 ] && NOTIF_MSG="System clean. Monitor running."
+
+if $IS_TERMUX && command -v termux-notification &>/dev/null; then
+  termux-notification \
+    --title "🛡️ Shield Boot Scan" \
+    --content "$NOTIF_MSG" \
+    --priority "$([ "$ALERTS" -gt 0 ] && echo high || echo default)" \
+    --id rockyshield
+elif [ "$OS_TYPE" = "windows" ] && command -v powershell.exe &>/dev/null; then
+  powershell.exe -NoProfile -WindowStyle Hidden -Command "
+    Add-Type -AssemblyName System.Windows.Forms | Out-Null
+    \$n = New-Object System.Windows.Forms.NotifyIcon
+    \$n.Icon = [System.Drawing.SystemIcons]::Shield
+    \$n.Visible = \$true
+    \$n.ShowBalloonTip(8000, 'Rocky Shield Active', '$NOTIF_MSG', [System.Windows.Forms.ToolTipIcon]::Info)
+    Start-Sleep -Seconds 3
+    \$n.Dispose()
+  " 2>/dev/null &
+elif command -v notify-send &>/dev/null; then
+  notify-send "🛡️ Shield Active" "$NOTIF_MSG" 2>/dev/null
 fi
 
-echo "[$(date)] Boot complete. Watchdog PID: $(cat $SHIELD_DIR/watchdog.pid)" >> "$LOG_DIR/boot.log"
+echo "[$(date)] Boot complete. Watchdog PID: $(cat "$SHIELD_DIR/watchdog.pid")" >> "$LOG_DIR/boot.log"
