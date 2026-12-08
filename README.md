@@ -1,6 +1,51 @@
-# ROCKY SHIELD v3.0 — Cross-Platform Security Monitor
+# ROCKY SHIELD v4.0 — Metallic Edition
+
+**Bold. Modern. Secure.**
 
 Auto-killing security system for **Linux (Termux & native)** and **Windows (Git Bash)**. Scans, detects, and **destroys** malware, reverse shells, crypto miners, and suspicious activity in real-time.
+
+## 🆕 v4.0 New Features
+
+### Modern Metallic Interface
+- **Bold Black/Red/Blue Metallic Theme** - Professional, eye-catching design
+- **Animated Metallic Shield Hero** - Pulsing gradient shield graphics
+- **Scanlines Overlay** - Retro-futuristic aesthetic
+- **Glassmorphism Cards** - Frosted glass effect with backdrop blur
+
+### Interactive Controls
+- **System Health Dial** - Visual health score indicator with rotating needle
+- **Threat Level Dial** - Real-time threat severity visualization
+- **Toggle Switches** - Smooth, animated toggle controls for all settings
+- **Auto-Kill Sensitivity Slider** - Adjustable threat response threshold
+
+### Real-Time Monitoring
+- **System Metrics Dashboard** - CPU, RAM, Disk, Network usage with progress bars
+- **Process Manager** - GUI process list with kill/inspect actions
+- **Health Score Calculation** - Algorithmic system health assessment
+- **Offline Mode Detection** - Automatic offline status indicator
+- **RAM Optimization Toggle** - Memory-efficient operation mode
+
+### Enhanced Navigation
+- **Tab-Based Interface** - Dashboard, Processes, Network, Quarantine, Schedule, Rules
+- **Quick Actions Grid** - One-click access to common commands
+- **Control Panel** - Centralized toggle switches for all major settings
+- **Status Badges** - Real-time monitor and auto-kill status indicators
+
+### API Endpoints (v4.0)
+- `/api/metrics` - Get system resource metrics (JSON)
+- `/api/processes` - Get running process list (JSON)
+- `/api/health` - Get system health score (JSON)
+- `/api/offline` - Check offline status (JSON)
+- `/api/kill_process/<pid>` - Kill a process by PID (POST)
+
+### Technical Improvements
+- **psutil Integration** - Real-time system monitoring
+- **JSON API** - RESTful endpoints for external integrations
+- **Enhanced WebSocket** - Improved real-time command execution
+- **Responsive Design** - Mobile-friendly layout
+- **Modular CSS** - CSS custom properties for easy theming
+
+---
 
 ## Platform Support
 

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════
-   ROCKY SHIELD — Terminal WebSocket Handler
+   ROCKY SHIELD v4.0 — Terminal WebSocket Handler
    ═══════════════════════════════════════════════════════ */
 
 const socket = io({ transports: ['websocket', 'polling'] });
@@ -14,9 +14,9 @@ const monStatus= document.getElementById('monitorStatus');
 let busy    = false;
 let history = [];
 let histIdx = -1;
-let runner  = null; // spinner line element
+let runner  = null;
 
-// ── Socket lifecycle ────────────────────────────────────
+// ── Socket lifecycle ───────────────────────────────────
 socket.on('connect', () => {
   if (connEl) { connEl.textContent = '● CONNECTED'; connEl.classList.remove('disconnected'); }
   appendLine('Connection established.', 'term-system');
@@ -61,13 +61,14 @@ function resolveClass(text, type) {
   if (t.includes('── DONE') && type === 'ok')  return 'term-done-ok';
   if (t.includes('── DONE') && type === 'error') return 'term-done-err';
   if (t.startsWith('$ '))      return 'term-cmd';
-  if (t.includes('══════') || t.includes('──────')) return 'term-muted';
+  if (t.includes('══════') || t.includes('──────') || t.includes('━━━━')) return 'term-muted';
 
   return 'term-out';
 }
 
 // ── DOM helpers ─────────────────────────────────────────
 function appendLine(text, cssClass) {
+  if (!output) return;
   const div = document.createElement('div');
   div.className = `term-line ${cssClass}`;
   div.textContent = text;
@@ -94,8 +95,10 @@ function showRunner() {
 }
 
 function clearScreen() {
-  output.innerHTML = '';
-  appendLine('Screen cleared.', 'term-muted');
+  if (output) {
+    output.innerHTML = '';
+    appendLine('Screen cleared.', 'term-muted');
+  }
 }
 
 // ── Busy state ─────────────────────────────────────────
@@ -194,3 +197,52 @@ if (input) {
   // Autofocus
   input.focus();
 }
+
+// ── Update monitor status after commands ──────────────────
+socket.on('output', ({ text, type }) => {
+  // Update monitor badge based on output
+  if (text.includes('Monitor started') || text.includes('RUNNING')) {
+    if (monBadge) {
+      monBadge.className = 'nav-status status-on';
+      monBadge.innerHTML = '<span class="status-dot"></span> Monitor ON';
+    }
+    if (monStatus) {
+      monStatus.textContent = 'RUNNING';
+      monStatus.className = 's-val s-green';
+    }
+    if (document.getElementById('monitorSwitch')) {
+      document.getElementById('monitorSwitch').classList.add('active');
+    }
+  }
+  if (text.includes('Monitor stopped') || text.includes('STOPPED')) {
+    if (monBadge) {
+      monBadge.className = 'nav-status status-off';
+      monBadge.innerHTML = '<span class="status-dot"></span> Monitor OFF';
+    }
+    if (monStatus) {
+      monStatus.textContent = 'STOPPED';
+      monStatus.className = 's-val s-red';
+    }
+    if (document.getElementById('monitorSwitch')) {
+      document.getElementById('monitorSwitch').classList.remove('active');
+    }
+  }
+  if (text.includes('AUTO-KILL ENABLED')) {
+    if (document.getElementById('autokillSwitch')) {
+      document.getElementById('autokillSwitch').classList.add('active');
+    }
+    if (document.getElementById('autokillStatus')) {
+      document.getElementById('autokillStatus').textContent = 'ARMED';
+      document.getElementById('autokillStatus').className = 's-val s-red';
+    }
+  }
+  if (text.includes('AUTO-KILL DISABLED')) {
+    if (document.getElementById('autokillSwitch')) {
+      document.getElementById('autokillSwitch').classList.remove('active');
+    }
+    if (document.getElementById('autokillStatus')) {
+      document.getElementById('autokillStatus').textContent = 'OFF';
+      document.getElementById('autokillStatus').className = 's-val s-muted';
+    }
+  }
+});

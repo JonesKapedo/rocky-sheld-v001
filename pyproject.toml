@@ -9,4 +9,5 @@ dependencies = [
     "flask-session>=0.8.0",
     "flask-socketio>=5.6.1",
     "werkzeug>=3.1.8",
+    "psutil>=6.1.0",
 ]

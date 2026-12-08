@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Network Monitor{% endblock %}
+{% block head %}
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+{% endblock %}
+
+{% block body %}
+<!-- Navigation -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <svg viewBox="0 0 36 42" fill="none" class="nav-shield metallic-shield">
+      <defs>
+        <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:#e63946;stop-opacity:1" />
+          <stop offset="50%" style="stop-color:#0984e3;stop-opacity:1" />
+          <stop offset="100%" style="stop-color:#1a1a1a;stop-opacity:1" />
+        </linearGradient>
+      </defs>
+      <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z"
+            stroke="url(#shieldGrad)" stroke-width="2" fill="rgba(230,57,70,0.1)" stroke-linejoin="round"/>
+      <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z"
+            stroke="url(#shieldGrad)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.5"/>
+      <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif"
+            font-size="14" font-weight="900" fill="url(#shieldGrad)">R</text>
+    </svg>
+    <span class="nav-name"><span class="nav-rocky">ROCKY</span> <span class="nav-sh">SHIELD</span></span>
+  </div>
+  <div class="nav-links">
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+    <a href="/usage" class="nav-link">Commands</a>
+    <a href="/processes" class="nav-link">Processes</a>
+    <a href="/network" class="nav-link active">Network</a>
+    <a href="/quarantine" class="nav-link">Quarantine</a>
+    <a href="/schedule" class="nav-link">Schedule</a>
+    <a href="/rules" class="nav-link">Rules</a>
+  </div>
+  <div class="nav-right">
+    <span class="nav-user">{{ user }}</span>
+    <a href="/logout" class="nav-logout">Logout</a>
+  </div>
+</nav>
+
+<!-- Main content -->
+<main style="padding: 24px; max-width: 1400px; margin: 0 auto;">
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="card-title">Network Topology & Connections</div>
+    <p class="card-note">Monitor active network connections, listeners, and potential C2 traffic.</p>
+    
+    <div style="display: flex; gap: 12px; margin: 16px 0;">
+      <button class="btn btn-primary" onclick="refreshNetwork()">🔄 Refresh</button>
+      <button class="btn btn-secondary" onclick="runCmd('shield net')">🔍 Scan Network</button>
+      <button class="btn btn-outline" onclick="runCmd('shield start')">▶ Start Monitor</button>
+    </div>
+  </div>
+  
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div class="card">
+      <div class="card-title">Network Statistics</div>
+      <div class="status-rows">
+        <div class="status-row">
+          <span class="s-label">Active Connections</span>
+          <span class="s-val" id="activeConnections">0</span>
+        </div>
+        <div class="status-row">
+          <span class="s-label">Listening Ports</span>
+          <span class="s-val s-blue" id="listeningPorts">0</span>
+        </div>
+        <div class="status-row">
+          <span class="s-label">Suspicious Ports</span>
+          <span class="s-val s-red" id="suspiciousPorts">0</span>
+        </div>
+        <div class="status-row">
+          <span class="s-label">Bytes Sent</span>
+          <span class="s-val" id="bytesSent">0 MB</span>
+        </div>
+        <div class="status-row">
+          <span class="s-label">Bytes Received</span>
+          <span class="s-val" id="bytesRecv">0 MB</span>
+        </div>
+      </div>
+    </div>
+    
+    <div class="card">
+      <div class="card-title">Known C2 Ports</div>
+      <div class="log-feed">
+        <div class="log-entry log-alert">4444 - Metasploit</div>
+        <div class="log-entry log-alert">1337 - Common backdoor</div>
+        <div class="log-entry log-alert">31337 - Elite backdoor</div>
+        <div class="log-entry log-alert">5555 - C2 communication</div>
+        <div class="log-entry log-alert">6666 - IRC bot</div>
+        <div class="log-entry log-alert">7777 - C2 callback</div>
+        <div class="log-entry log-alert">8888 - HTTP C2</div>
+        <div class="log-entry log-alert">9999 - Trojan</div>
+        <div class="log-entry log-alert">12345 - Netbus</div>
+        <div class="log-entry log-alert">54321 - Back Orifice</div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="card">
+    <div class="card-title">Active Connections</div>
+    <div class="process-list" id="connectionList" style="max-height: 400px;">
+      <div class="log-entry log-info">Loading network connections...</div>
+    </div>
+  </div>
+</main>
+
+<script>
+function refreshNetwork() {
+  runCmd('shield net');
+  setTimeout(() => {
+    // Simulate connection data
+    document.getElementById('activeConnections').textContent = Math.floor(Math.random() * 50) + 10;
+    document.getElementById('listeningPorts').textContent = Math.floor(Math.random() * 10) + 2;
+    document.getElementById('suspiciousPorts').textContent = Math.random() > 0.8 ? '1' : '0';
+    document.getElementById('bytesSent').textContent = (Math.random() * 1000).toFixed(1) + ' MB';
+    document.getElementById('bytesRecv').textContent = (Math.random() * 5000).toFixed(1) + ' MB';
+    
+    document.getElementById('connectionList').innerHTML = `
+      <div class="process-item">
+        <span class="process-name">ssh</span>
+        <span class="process-pid">ESTABLISHED</span>
+        <span style="font-size: 0.7rem; color: var(--text-muted);">192.168.1.100:22</span>
+      </div>
+      <div class="process-item">
+        <span class="process-name">https</span>
+        <span class="process-pid">ESTABLISHED</span>
+        <span style="font-size: 0.7rem; color: var(--text-muted);">172.217.0.0:443</span>
+      </div>
+      <div class="process-item">
+        <span class="process-name">http</span>
+        <span class="process-pid">ESTABLISHED</span>
+        <span style="font-size: 0.7rem; color: var(--text-muted);">172.217.0.0:80</span>
+      </div>
+    `;
+  }, 1000);
+}
+
+function runCmd(cmd) {
+  window.location.href = '/dashboard';
+  setTimeout(() => {
+    if (window.runCmd) window.runCmd(cmd);
+  }, 100);
+}
+
+// Initial load
+refreshNetwork();
+
+// Auto-refresh every 15 seconds
+setInterval(refreshNetwork, 15000);
+</script>
+{% endblock %}

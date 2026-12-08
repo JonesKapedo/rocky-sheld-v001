@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Scan Scheduler{% endblock %}
+{% block head %}
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+{% endblock %}
+
+{% block body %}
+<!-- Navigation -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <svg viewBox="0 0 36 42" fill="none" class="nav-shield metallic-shield">
+      <defs>
+        <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:#e63946;stop-opacity:1" />
+          <stop offset="50%" style="stop-color:#0984e3;stop-opacity:1" />
+          <stop offset="100%" style="stop-color:#1a1a1a;stop-opacity:1" />
+        </linearGradient>
+      </defs>
+      <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z"
+            stroke="url(#shieldGrad)" stroke-width="2" fill="rgba(230,57,70,0.1)" stroke-linejoin="round"/>
+      <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z"
+            stroke="url(#shieldGrad)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.5"/>
+      <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif"
+            font-size="14" font-weight="900" fill="url(#shieldGrad)">R</text>
+    </svg>
+    <span class="nav-name"><span class="nav-rocky">ROCKY</span> <span class="nav-sh">SHIELD</span></span>
+  </div>
+  <div class="nav-links">
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+    <a href="/usage" class="nav-link">Commands</a>
+    <a href="/processes" class="nav-link">Processes</a>
+    <a href="/network" class="nav-link">Network</a>
+    <a href="/quarantine" class="nav-link">Quarantine</a>
+    <a href="/schedule" class="nav-link active">Schedule</a>
+    <a href="/rules" class="nav-link">Rules</a>
+  </div>
+  <div class="nav-right">
+    <span class="nav-user">{{ user }}</span>
+    <a href="/logout" class="nav-logout">Logout</a>
+  </div>
+</nav>
+
+<!-- Main content -->
+<main style="padding: 24px; max-width: 1400px; margin: 0 auto;">
+  <div class="card" style="margin-bottom: 24px;">
+    <div class="card-title">Scan Scheduler</div>
+    <p class="card-note">Automate security scans on a schedule. Shield will run scans automatically based on your settings.</p>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin: 24px 0;">
+      <!-- Daily Scan -->
+      <div class="card" style="border: var(--border-medium);">
+        <div class="card-title">Daily Quick Scan</div>
+        <div class="switch-container" style="margin-bottom: 12px;">
+          <span class="switch-label">Enabled</span>
+          <div class="switch" id="dailySwitch" onclick="toggleSwitch('dailySwitch')"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Time</label>
+          <input type="time" class="form-input" value="02:00">
+        </div>
+        <button class="btn btn-primary btn-full" style="margin-top: 12px;">Save Schedule</button>
+      </div>
+      
+      <!-- Weekly Full Scan -->
+      <div class="card" style="border: var(--border-medium);">
+        <div class="card-title">Weekly Full Scan</div>
+        <div class="switch-container" style="margin-bottom: 12px;">
+          <span class="switch-label">Enabled</span>
+          <div class="switch" id="weeklySwitch" onclick="toggleSwitch('weeklySwitch')"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Day</label>
+          <select class="form-input">
+            <option>Sunday</option>
+            <option>Monday</option>
+            <option>Tuesday</option>
+            <option>Wednesday</option>
+            <option>Thursday</option>
+            <option>Friday</option>
+            <option>Saturday</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Time</label>
+          <input type="time" class="form-input" value="03:00">
+        </div>
+        <button class="btn btn-primary btn-full" style="margin-top: 12px;">Save Schedule</button>
+      </div>
+      
+      <!-- Hourly Monitor Check -->
+      <div class="card" style="border: var(--border-medium);">
+        <div class="card-title">Hourly Monitor Check</div>
+        <div class="switch-container" style="margin-bottom: 12px;">
+          <span class="switch-label">Enabled</span>
+          <div class="switch active" id="hourlySwitch" onclick="toggleSwitch('hourlySwitch')"></div>
+        </div>
+        <p class="card-note">Monitor daemon already runs every 30 seconds. This adds hourly health checks.</p>
+        <button class="btn btn-primary btn-full" style="margin-top: 12px;">Save Schedule</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="card">
+    <div class="card-title">Scheduled Tasks Log</div>
+    <div class="log-feed" id="scheduleLog">
+      <div class="log-entry log-info">No scheduled tasks have run yet</div>
+      <div class="log-entry log-muted">Scheduled scans will appear here after execution</div>
+    </div>
+  </div>
+</main>
+
+<script>
+function toggleSwitch(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('active');
+}
+
+function runCmd(cmd) {
+  window.location.href = '/dashboard';
+  setTimeout(() => {
+    if (window.runCmd) window.runCmd(cmd);
+  }, 100);
+}
+</script>
+{% endblock %}

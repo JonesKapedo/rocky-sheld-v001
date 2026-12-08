@@ -5,7 +5,9 @@ import threading
 import subprocess
 import hashlib
 import secrets
-from flask import Flask, render_template, request, redirect, url_for, session
+import json
+import psutil
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from flask_socketio import SocketIO, emit
 
 app = Flask(__name__)
@@ -50,7 +52,7 @@ def init_db():
     conn.close()
 
 def hash_password(pw):
-    return hashlib.sha256(f'rocky_shield_v3:{pw}'.encode()).hexdigest()
+    return hashlib.sha256(f'rocky_shield_v4:{pw}'.encode()).hexdigest()
 
 def is_setup_complete():
     conn = get_db()
@@ -118,6 +120,93 @@ def kill_count():
     except Exception:
         pass
     return 0
+
+# ─────────────────────────────────────────
+# NEW: System Metrics (v4.0)
+# ─────────────────────────────────────────
+def get_system_metrics():
+    """Get real-time system resource metrics"""
+    try:
+        return {
+            'cpu_percent': psutil.cpu_percent(interval=0.5),
+            'memory_percent': psutil.virtual_memory().percent,
+            'disk_percent': psutil.disk_usage('/').percent,
+            'network_sent': psutil.net_io_counters().bytes_sent,
+            'network_recv': psutil.net_io_counters().bytes_recv,
+            'process_count': len(psutil.pids()),
+        }
+    except Exception:
+        return {
+            'cpu_percent': 0,
+            'memory_percent': 0,
+            'disk_percent': 0,
+            'network_sent': 0,
+            'network_recv': 0,
+            'process_count': 0,
+        }
+
+def get_process_list(limit=50):
+    """Get list of running processes"""
+    try:
+        processes = []
+        for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent']):
+            try:
+                processes.append({
+                    'pid': proc.info['pid'],
+                    'name': proc.info['name'],
+                    'cpu': proc.info['cpu_percent'] or 0,
+                    'memory': proc.info['memory_percent'] or 0,
+                })
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+        return sorted(processes, key=lambda x: x['cpu'], reverse=True)[:limit]
+    except Exception:
+        return []
+
+def calculate_health_score():
+    """Calculate system health score based on metrics"""
+    try:
+        metrics = get_system_metrics()
+        alerts = alert_count()
+        kills = kill_count()
+        
+        # Base score 100
+        score = 100
+        
+        # Deduct for high CPU
+        if metrics['cpu_percent'] > 80:
+            score -= 15
+        elif metrics['cpu_percent'] > 60:
+            score -= 8
+        elif metrics['cpu_percent'] > 40:
+            score -= 3
+        
+        # Deduct for high memory
+        if metrics['memory_percent'] > 90:
+            score -= 15
+        elif metrics['memory_percent'] > 75:
+            score -= 8
+        elif metrics['memory_percent'] > 60:
+            score -= 3
+        
+        # Deduct for alerts
+        score -= min(alerts * 2, 20)
+        
+        # Deduct for kills (recent activity)
+        score -= min(kills, 10)
+        
+        return max(0, min(100, score))
+    except Exception:
+        return 95
+
+def is_offline():
+    """Check if system is offline (no internet)"""
+    try:
+        import socket
+        socket.create_connection(("8.8.8.8", 53), timeout=2)
+        return False
+    except Exception:
+        return True
 
 # ─────────────────────────────────────────
 # Routes
@@ -266,6 +355,8 @@ def dashboard():
         kills=read_log_tail('kills.log', 8),
         alert_count=alert_count(),
         kill_count=kill_count(),
+        offline=is_offline(),
+        health_score=calculate_health_score(),
     )
 
 @app.route('/usage')
@@ -273,6 +364,79 @@ def usage():
     if 'user' not in session:
         return redirect(url_for('login'))
     return render_template('usage.html', user=session['user'])
+
+@app.route('/processes')
+def processes():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template('processes.html', user=session['user'])
+
+@app.route('/quarantine')
+def quarantine():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template('quarantine.html', user=session['user'])
+
+@app.route('/schedule')
+def schedule():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template('schedule.html', user=session['user'])
+
+@app.route('/rules')
+def rules():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template('rules.html', user=session['user'])
+
+@app.route('/network')
+def network():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template('network.html', user=session['user'])
+
+# ─────────────────────────────────────────
+# NEW: API Endpoints (v4.0)
+# ─────────────────────────────────────────
+@app.route('/api/metrics')
+def api_metrics():
+    """Get system metrics as JSON"""
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    return jsonify(get_system_metrics())
+
+@app.route('/api/processes')
+def api_processes():
+    """Get process list as JSON"""
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    return jsonify({'processes': get_process_list()})
+
+@app.route('/api/health')
+def api_health():
+    """Get health score as JSON"""
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    return jsonify({'health_score': calculate_health_score()})
+
+@app.route('/api/offline')
+def api_offline():
+    """Check offline status"""
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    return jsonify({'offline': is_offline()})
+
+@app.route('/api/kill_process/<int:pid>', methods=['POST'])
+def api_kill_process(pid):
+    """Kill a process by PID"""
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    try:
+        import signal
+        os.kill(pid, signal.SIGTERM)
+        return jsonify({'success': True, 'message': f'Process {pid} terminated'})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
 
 # ─────────────────────────────────────────
 # WebSocket — command execution
@@ -282,6 +446,9 @@ ALLOWED_CMDS = {
     'proc', 'processes', 'persist', 'integrity', 'perms', 'scripts',
     'files', 'start', 'stop', 'restart', 'status', 'logs', 'quarantine',
     'help', 'autokill', 'authorize', 'revoke', 'restore',
+    # NEW v4.0 commands
+    'metrics', 'health', 'processes', 'kill', 'suspend', 'inspect',
+    'schedule', 'export', 'import', 'rules', 'optimize', 'offline',
 }
 
 @socketio.on('run_command')

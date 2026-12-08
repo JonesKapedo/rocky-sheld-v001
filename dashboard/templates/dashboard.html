@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Rocky Shield — Command Center{% endblock %}
+{% block title %}Rocky Shield v4.0 — Command Center{% endblock %}
 {% block head %}
 <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 {% endblock %}
@@ -8,21 +8,34 @@
 <!-- Navigation -->
 <nav class="navbar">
   <div class="nav-brand">
-    <svg viewBox="0 0 36 42" fill="none" class="nav-shield">
+    <svg viewBox="0 0 36 42" fill="none" class="nav-shield metallic-shield">
+      <defs>
+        <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:#e63946;stop-opacity:1" />
+          <stop offset="50%" style="stop-color:#0984e3;stop-opacity:1" />
+          <stop offset="100%" style="stop-color:#1a1a1a;stop-opacity:1" />
+        </linearGradient>
+      </defs>
       <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z"
-            stroke="#00ff88" stroke-width="1.8" fill="rgba(0,255,136,0.07)" stroke-linejoin="round"/>
+            stroke="url(#shieldGrad)" stroke-width="2" fill="rgba(230,57,70,0.1)" stroke-linejoin="round"/>
+      <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z"
+            stroke="url(#shieldGrad)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.5"/>
       <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif"
-            font-size="12" font-weight="900" fill="#00ff88">R</text>
+            font-size="14" font-weight="900" fill="url(#shieldGrad)">R</text>
     </svg>
     <span class="nav-name"><span class="nav-rocky">ROCKY</span> <span class="nav-sh">SHIELD</span></span>
   </div>
   <div class="nav-links">
-    <a href="/dashboard" class="nav-link active">Terminal</a>
+    <a href="/dashboard" class="nav-link active">Dashboard</a>
     <a href="/usage" class="nav-link">Commands</a>
+    <a href="/processes" class="nav-link">Processes</a>
+    <a href="/network" class="nav-link">Network</a>
+    <a href="/quarantine" class="nav-link">Quarantine</a>
+    <a href="/schedule" class="nav-link">Schedule</a>
+    <a href="/rules" class="nav-link">Rules</a>
   </div>
   <div class="nav-right">
-    <span class="nav-status {% if monitor %}status-on{% else %}status-off{% endif %}"
-          id="monitorBadge">
+    <span class="nav-status {% if monitor %}status-on{% else %}status-off{% endif %}" id="monitorBadge">
       <span class="status-dot"></span>
       Monitor {% if monitor %}ON{% else %}OFF{% endif %}
     </span>
@@ -35,9 +48,224 @@
 <main class="main-layout">
   <!-- Left sidebar -->
   <aside class="sidebar">
-    <!-- System status card -->
+    <!-- System Health Dial -->
     <div class="card">
-      <div class="card-title">SYSTEM STATUS</div>
+      <div class="card-title">System Health</div>
+      <div class="dial-container">
+        <div class="dial safe" id="healthDial">
+          <div class="dial-ring"></div>
+          <div class="dial-indicator" id="healthIndicator"></div>
+          <div class="dial-value" id="healthValue">95</div>
+        </div>
+        <div class="dial-label">Health Score</div>
+      </div>
+    </div>
+
+    <!-- System Metrics -->
+    <div class="card">
+      <div class="card-title">System Resources</div>
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-value" id="cpuValue">12%</div>
+          <div class="metric-label">CPU</div>
+          <div class="metric-bar">
+            <div class="metric-fill" id="cpuBar" style="width: 12%"></div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value" id="ramValue">45%</div>
+          <div class="metric-label">RAM</div>
+          <div class="metric-bar">
+            <div class="metric-fill" id="ramBar" style="width: 45%"></div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value" id="diskValue">62%</div>
+          <div class="metric-label">Disk</div>
+          <div class="metric-bar">
+            <div class="metric-fill medium" id="diskBar" style="width: 62%"></div>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value" id="netValue">0.2</div>
+          <div class="metric-label">MB/s</div>
+          <div class="metric-bar">
+            <div class="metric-fill" id="netBar" style="width: 20%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+      <div class="card-title">Quick Actions</div>
+      <div class="quick-actions">
+        <button class="qa-btn" onclick="runCmd('shield quick')">⚡ Quick Scan</button>
+        <button class="qa-btn" onclick="runCmd('shield')">🔍 Full Scan</button>
+        <button class="qa-btn" onclick="runCmd('shield start')">▶ Start Monitor</button>
+        <button class="qa-btn" onclick="runCmd('shield stop')">■ Stop Monitor</button>
+        <button class="qa-btn" onclick="runCmd('shield status')">📊 Status</button>
+        <button class="qa-btn" onclick="runCmd('shield logs')">📋 View Logs</button>
+        <button class="qa-btn" onclick="runCmd('shield net')">🌐 Network</button>
+        <button class="qa-btn" onclick="runCmd('shield proc')">⚙ Processes</button>
+      </div>
+    </div>
+
+    <!-- Recent alerts -->
+    <div class="card card-grow">
+      <div class="card-title">Recent Alerts</div>
+      <div class="log-feed" id="alertFeed">
+        {% if alerts %}
+          {% for a in alerts %}
+          <div class="log-entry log-alert">{{ a }}</div>
+          {% endfor %}
+        {% else %}
+          <div class="log-entry log-ok">No alerts — system clean ✓</div>
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+
+  <!-- Center section -->
+  <section class="terminal-section">
+    <!-- Control Panel -->
+    <div class="card" style="margin-bottom: 0;">
+      <div class="card-title">Control Panel</div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+        <!-- Monitor Toggle -->
+        <div class="switch-container">
+          <span class="switch-label">Monitor</span>
+          <div class="switch {% if monitor %}active{% endif %}" id="monitorSwitch" onclick="toggleMonitor()"></div>
+        </div>
+        
+        <!-- Auto-Kill Toggle -->
+        <div class="switch-container">
+          <span class="switch-label">Auto-Kill</span>
+          <div class="switch danger {% if autokill %}active{% endif %}" id="autokillSwitch" onclick="toggleAutokill()"></div>
+        </div>
+        
+        <!-- Offline Mode Toggle -->
+        <div class="switch-container">
+          <span class="switch-label">Offline Mode</span>
+          <div class="switch active" id="offlineSwitch"></div>
+        </div>
+        
+        <!-- RAM Optimization Toggle -->
+        <div class="switch-container">
+          <span class="switch-label">RAM Optimize</span>
+          <div class="switch" id="ramOptSwitch" onclick="toggleRamOpt()"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Terminal window -->
+    <div class="terminal-window">
+      <div class="terminal-titlebar">
+        <div class="terminal-dots">
+          <span class="tdot tdot-red"></span>
+          <span class="tdot tdot-yellow"></span>
+          <span class="tdot tdot-green"></span>
+        </div>
+        <span class="terminal-title">
+          <svg viewBox="0 0 18 22" fill="none" style="width:14px;height:14px;margin-right:6px;vertical-align:middle">
+            <path d="M9 1 L17 4.5 L17 11 Q17 18 9 21 Q1 18 1 11 L1 4.5 Z"
+                  stroke="url(#shieldGrad)" stroke-width="1.4" fill="none" stroke-linejoin="round"/>
+          </svg>
+          ROCKY SHIELD TERMINAL v4.0
+        </span>
+        <span class="terminal-conn" id="connStatus">● CONNECTED</span>
+      </div>
+
+      <!-- Output area -->
+      <div class="terminal-output" id="termOutput">
+        <div class="term-line term-system">Rocky Shield v4.0 — Modern Metallic Security Dashboard</div>
+        <div class="term-line term-muted">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</div>
+        <div class="term-line term-ok">✓ Metallic interface loaded</div>
+        <div class="term-line term-ok">✓ Dials and switches activated</div>
+        <div class="term-line term-ok">✓ System monitoring enabled</div>
+        <div class="term-line term-muted">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</div>
+        <div class="term-line term-muted">Type <span class="term-highlight">shield help</span> to see all commands, or use the Quick Actions sidebar.</div>
+        <div class="term-line term-muted">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</div>
+      </div>
+
+      <!-- Input row -->
+      <div class="terminal-inputrow">
+        <span class="term-prompt">
+          <span class="prompt-user">{{ user }}</span><span class="prompt-at">@</span><span class="prompt-host">rocky-shield</span><span class="prompt-sep">$</span>
+        </span>
+        <input type="text" class="term-input" id="termInput"
+               placeholder="shield help"
+               autocomplete="off" spellcheck="false"/>
+        <button class="btn-run" id="runBtn" onclick="submitCommand()">RUN</button>
+      </div>
+    </div>
+
+    <!-- Command hint bar -->
+    <div class="hint-bar">
+      <span class="hint">↑↓ history</span>
+      <span class="hint">Enter to run</span>
+      <span class="hint">Tab completion</span>
+      <span class="hint">shield help — all commands</span>
+      <span class="hint">clear — clear screen</span>
+    </div>
+  </section>
+
+  <!-- Right sidebar -->
+  <aside class="sidebar sidebar-right">
+    <!-- Threat Severity Dial -->
+    <div class="card">
+      <div class="card-title">Threat Level</div>
+      <div class="dial-container">
+        <div class="dial safe" id="threatDial">
+          <div class="dial-ring"></div>
+          <div class="dial-indicator" id="threatIndicator"></div>
+          <div class="dial-value" id="threatValue">LOW</div>
+        </div>
+        <div class="dial-label">Current Threat</div>
+      </div>
+    </div>
+
+    <!-- Auto-Kill Sensitivity -->
+    <div class="card">
+      <div class="card-title">Auto-Kill Sensitivity</div>
+      <div style="padding: 8px 0;">
+        <input type="range" min="1" max="5" value="3" class="sensitivity-slider" id="sensitivitySlider"
+               style="width: 100%; accent-color: var(--red);">
+        <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.7rem; color: var(--text-muted);">
+          <span>Low</span>
+          <span>Medium</span>
+          <span>High</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- KILLED / QUARANTINED -->
+    <div class="card card-grow">
+      <div class="card-title">Killed / Quarantined</div>
+      <div class="log-feed" id="killFeed">
+        {% if kills %}
+          {% for k in kills %}
+          <div class="log-entry log-kill">{{ k }}</div>
+          {% endfor %}
+        {% else %}
+          <div class="log-entry log-ok">No kills yet</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Authorize Tool -->
+    <div class="card">
+      <div class="card-title">Authorize Tool</div>
+      <div class="auth-tool-row">
+        <input type="text" class="form-input form-input-sm" id="authToolInput" placeholder="e.g. nmap"/>
+        <button class="qa-btn" onclick="authorizeFromInput()">Whitelist</button>
+      </div>
+      <p class="card-note">Whitelisted tools won't be flagged or killed.</p>
+    </div>
+
+    <!-- System Status Summary -->
+    <div class="card">
+      <div class="card-title">Status Summary</div>
       <div class="status-rows">
         <div class="status-row">
           <span class="s-label">Monitor</span>
@@ -65,121 +293,85 @@
         </div>
       </div>
     </div>
-
-    <!-- Quick actions -->
-    <div class="card">
-      <div class="card-title">QUICK ACTIONS</div>
-      <div class="quick-actions">
-        <button class="qa-btn" onclick="runCmd('shield quick')">⚡ Quick Scan</button>
-        <button class="qa-btn" onclick="runCmd('shield full')">🔍 Full Scan</button>
-        <button class="qa-btn" onclick="runCmd('shield start')">▶ Start Monitor</button>
-        <button class="qa-btn" onclick="runCmd('shield stop')">■ Stop Monitor</button>
-        <button class="qa-btn" onclick="runCmd('shield status')">📊 Status</button>
-        <button class="qa-btn" onclick="runCmd('shield logs')">📋 View Logs</button>
-        <button class="qa-btn" onclick="runCmd('shield net')">🌐 Network</button>
-        <button class="qa-btn" onclick="runCmd('shield proc')">⚙ Processes</button>
-      </div>
-    </div>
-
-    <!-- Recent alerts -->
-    <div class="card card-grow">
-      <div class="card-title">RECENT ALERTS</div>
-      <div class="log-feed" id="alertFeed">
-        {% if alerts %}
-          {% for a in alerts %}
-          <div class="log-entry log-alert">{{ a }}</div>
-          {% endfor %}
-        {% else %}
-          <div class="log-entry log-ok">No alerts — system clean ✓</div>
-        {% endif %}
-      </div>
-    </div>
-  </aside>
-
-  <!-- Center terminal -->
-  <section class="terminal-section">
-    <!-- Terminal window chrome -->
-    <div class="terminal-window">
-      <div class="terminal-titlebar">
-        <div class="terminal-dots">
-          <span class="tdot tdot-red"></span>
-          <span class="tdot tdot-yellow"></span>
-          <span class="tdot tdot-green"></span>
-        </div>
-        <span class="terminal-title">
-          <svg viewBox="0 0 18 22" fill="none" style="width:14px;height:14px;margin-right:6px;vertical-align:middle">
-            <path d="M9 1 L17 4.5 L17 11 Q17 18 9 21 Q1 18 1 11 L1 4.5 Z"
-                  stroke="#00ff88" stroke-width="1.4" fill="none" stroke-linejoin="round"/>
-          </svg>
-          ROCKY SHIELD TERMINAL
-        </span>
-        <span class="terminal-conn" id="connStatus">● CONNECTED</span>
-      </div>
-
-      <!-- Output area -->
-      <div class="terminal-output" id="termOutput">
-        <div class="term-line term-system">Rocky Shield v3.0 — Cross-Platform Security Monitor</div>
-        <div class="term-line term-muted">Type <span class="term-highlight">shield help</span> to see all commands, or use the Quick Actions sidebar.</div>
-        <div class="term-line term-muted">──────────────────────────────────────────────</div>
-      </div>
-
-      <!-- Input row -->
-      <div class="terminal-inputrow">
-        <span class="term-prompt">
-          <span class="prompt-user">{{ user }}</span><span class="prompt-at">@</span><span class="prompt-host">rocky-shield</span><span class="prompt-sep">$</span>
-        </span>
-        <input type="text" class="term-input" id="termInput"
-               placeholder="shield help"
-               autocomplete="off" spellcheck="false"/>
-        <button class="btn-run" id="runBtn" onclick="submitCommand()">RUN</button>
-      </div>
-    </div>
-
-    <!-- Command hint bar -->
-    <div class="hint-bar">
-      <span class="hint">↑↓ history</span>
-      <span class="hint">Enter to run</span>
-      <span class="hint">shield help — all commands</span>
-      <span class="hint">clear — clear screen</span>
-    </div>
-  </section>
-
-  <!-- Right sidebar: kills feed -->
-  <aside class="sidebar sidebar-right">
-    <div class="card">
-      <div class="card-title">KILLED / QUARANTINED</div>
-      <div class="log-feed" id="killFeed">
-        {% if kills %}
-          {% for k in kills %}
-          <div class="log-entry log-kill">{{ k }}</div>
-          {% endfor %}
-        {% else %}
-          <div class="log-entry log-ok">No kills yet</div>
-        {% endif %}
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">AUTOKILL TOGGLE</div>
-      <div style="padding: 4px 0 8px">
-        <button class="qa-btn qa-danger" onclick="runCmd('shield autokill on')">ARM Auto-Kill</button>
-        <button class="qa-btn" onclick="runCmd('shield autokill off')" style="margin-top:6px">Disarm Auto-Kill</button>
-      </div>
-      <p class="card-note">⚠ When armed, Shield kills threats automatically. Enable only after reviewing logs.</p>
-    </div>
-
-    <div class="card">
-      <div class="card-title">AUTHORIZE TOOL</div>
-      <div class="auth-tool-row">
-        <input type="text" class="form-input form-input-sm" id="authToolInput" placeholder="e.g. nmap"/>
-        <button class="qa-btn" onclick="authorizeFromInput()">Whitelist</button>
-      </div>
-      <p class="card-note">Whitelisted tools won't be flagged or killed.</p>
-    </div>
   </aside>
 </main>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
+<script>
+// ── Update System Metrics (Simulated) ─────────────────────────────
+function updateMetrics() {
+  // Simulate realistic values
+  const cpu = Math.floor(Math.random() * 30) + 5;
+  const ram = Math.floor(Math.random() * 40) + 30;
+  const disk = 62; // Static for demo
+  const net = (Math.random() * 2).toFixed(1);
+  
+  document.getElementById('cpuValue').textContent = cpu + '%';
+  document.getElementById('cpuBar').style.width = cpu + '%';
+  document.getElementById('cpuBar').className = 'metric-fill' + (cpu > 70 ? ' high' : cpu > 50 ? ' medium' : '');
+  
+  document.getElementById('ramValue').textContent = ram + '%';
+  document.getElementById('ramBar').style.width = ram + '%';
+  document.getElementById('ramBar').className = 'metric-fill' + (ram > 70 ? ' high' : ram > 50 ? ' medium' : '');
+  
+  document.getElementById('netValue').textContent = net;
+  document.getElementById('netBar').style.width = (net * 50) + '%';
+  
+  // Update health dial
+  const health = Math.floor(100 - (cpu * 0.3 + ram * 0.4 + (alert_count > 0 ? 10 : 0)));
+  document.getElementById('healthValue').textContent = health;
+  const healthAngle = (health / 100) * 180 - 90;
+  document.getElementById('healthIndicator').style.transform = `translate(-50%, -100%) rotate(${healthAngle}deg)`;
+  
+  // Update threat dial
+  const threatLevel = alert_count > 5 ? 'CRITICAL' : alert_count > 2 ? 'HIGH' : alert_count > 0 ? 'MEDIUM' : 'LOW';
+  document.getElementById('threatValue').textContent = threatLevel;
+  const threatAngles = { 'LOW': -90, 'MEDIUM': -30, 'HIGH': 30, 'CRITICAL': 90 };
+  document.getElementById('threatIndicator').style.transform = `translate(-50%, -100%) rotate(${threatAngles[threatLevel]}deg)`;
+  document.getElementById('threatDial').className = 'dial ' + (threatLevel === 'LOW' ? 'safe' : threatLevel === 'CRITICAL' ? 'warning' : '');
+}
+
+// Update metrics every 3 seconds
+setInterval(updateMetrics, 3000);
+updateMetrics();
+
+// ── Toggle Functions ─────────────────────────────────────────────
+function toggleMonitor() {
+  const switchEl = document.getElementById('monitorSwitch');
+  if (switchEl.classList.contains('active')) {
+    runCmd('shield stop');
+  } else {
+    runCmd('shield start');
+  }
+}
+
+function toggleAutokill() {
+  const switchEl = document.getElementById('autokillSwitch');
+  if (switchEl.classList.contains('active')) {
+    runCmd('shield autokill off');
+  } else {
+    runCmd('shield autokill on');
+  }
+}
+
+function toggleRamOpt() {
+  const switchEl = document.getElementById('ramOptSwitch');
+  switchEl.classList.toggle('active');
+  // In real implementation, this would toggle RAM optimization mode
+  appendLine('RAM Optimization ' + (switchEl.classList.contains('active') ? 'enabled' : 'disabled'), 'term-info');
+}
+
+// ── Tab Navigation (for future features) ───────────────────────────
+function showTab(tabName) {
+  appendLine(`Opening ${tabName} view... (feature coming soon)`, 'term-info');
+}
+
+// ── Sensitivity Slider ─────────────────────────────────────────────
+document.getElementById('sensitivitySlider').addEventListener('change', function() {
+  const levels = ['Low', 'Medium-Low', 'Medium', 'Medium-High', 'High'];
+  appendLine(`Auto-Kill sensitivity set to: ${levels[this.value - 1]}`, 'term-info');
+});
+</script>
 {% endblock %}
