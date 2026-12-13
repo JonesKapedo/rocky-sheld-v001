@@ -1,287 +1,109 @@
 {% extends "base.html" %}
-{% block title %}Rocky Shield — Command Deck{% endblock %}
+{% block title %}Rocky Shield — Command Center{% endblock %}
 {% block head %}
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 {% endblock %}
 
 {% block body %}
 <div class="page-transition-overlay" id="pageTransition" aria-hidden="true"></div>
-
 {% include '_header.html' %}
 
-<div class="deck-wrap rs-deck-v2">
-  <div class="deck-toolbar rs-deck-toolbar-v2">
-    <div class="deck-toolbar-left">
-      <p class="deck-eyebrow">Operator console · live telemetry</p>
-      <div class="deck-title-row rs-deck-title-row">
-        <h1 class="deck-h1">COMMAND <span>DECK</span></h1>
-        <div class="rs-clock-pill" id="deckClock">--:--:--</div>
+<div class="rs-cc-shell">
+  <div class="rs-cc-headbar">
+    <div>
+      <div class="rs-cc-kicker">Rocky Shield v5 · unified defense engine</div>
+      <h1>COMMAND <span>CENTER</span></h1>
+      <p class="rs-cc-sub">Real-time elimination · malware sweep · live threat intelligence</p>
+    </div>
+    <div class="rs-clock-pill" id="deckClock">--:--:--</div>
+  </div>
+
+  <div class="rs-cc-hero">
+    <section class="rs-cc-card">
+      <div class="rs-cc-kicker">System posture</div>
+      <div class="rs-cc-title">Health & protection</div>
+      <div class="rs-cc-score-row">
+        <div class="rs-cc-score" id="rsHealthScore">{{ health_score or 95 }}</div>
+        <div class="rs-cc-score-meta">
+          Composite health score<br/>
+          Derived from load, alerts, and live eliminations
+        </div>
       </div>
-    </div>
+      <div class="rs-cc-pill-row">
+        <span class="rs-cc-pill"><span class="dot {% if monitor %}on{% endif %}" id="rsMonDot"></span><span id="rsMonLabel">{% if monitor %}Monitor ON{% else %}Monitor OFF{% endif %}</span></span>
+        <span class="rs-cc-pill"><span class="dot {% if autokill %}armed{% endif %}" id="rsAkDot"></span><span id="rsAkLabel">{% if autokill %}Auto-kill ARMED{% else %}Auto-kill OFF{% endif %}</span></span>
+        <span class="rs-cc-pill" id="rsArmedLabel">{% if monitor and autokill %}Protection ARMED{% else %}Protection passive{% endif %}</span>
+      </div>
+    </section>
+
+    <section class="rs-cc-card">
+      <div class="rs-cc-kicker">Operator actions</div>
+      <div class="rs-cc-title">Sweep & eliminate</div>
+      <div class="rs-cc-actions">
+        <button type="button" class="rs-cc-action primary" onclick="runCmd('shield quick')"><strong>Quick Sweep</strong><em>Processes + network, fast</em></button>
+        <button type="button" class="rs-cc-action primary" onclick="runCmd('shield')"><strong>Full Malware Sweep</strong><em>8-layer deep scan</em></button>
+        <button type="button" class="rs-cc-action" onclick="runCmd('shield start')"><strong>Arm Monitor</strong><em>Real-time protection loop</em></button>
+        <button type="button" class="rs-cc-action" onclick="runCmd('shield autokill on')"><strong>Enable Auto-Kill</strong><em>Eliminate on detection</em></button>
+        <button type="button" class="rs-cc-action" onclick="runCmd('shield net')"><strong>Network Hunt</strong><em>Listeners & C2 ports</em></button>
+        <button type="button" class="rs-cc-action" onclick="runCmd('shield proc')"><strong>Process Hunt</strong><em>Kill suspicious tools</em></button>
+      </div>
+    </section>
+
+    <section class="rs-cc-card">
+      <div class="rs-cc-kicker">Threat intelligence</div>
+      <div class="rs-cc-title">Live threat level</div>
+      <div class="rs-cc-threat-level LOW" id="rsThreatLevel">LOW</div>
+      <div class="rs-cc-score-meta" style="margin-top:8px">Score <strong id="rsThreatScore">0</strong> · from detections, kills, and severity</div>
+      <div class="rs-cc-meter"><span id="rsThreatMeterFill" style="width:12%"></span></div>
+      <div class="rs-cc-pill-row">
+        <span class="rs-cc-pill">{{ alert_count }} alerts</span>
+        <span class="rs-cc-pill">{{ kill_count }} kills</span>
+      </div>
+    </section>
   </div>
 
-  <div class="rs-telemetry-row" id="rsTelemetryRow" aria-label="Live telemetry status">
-    <span class="rs-telemetry-dot" id="rsTelemetryPulse" aria-hidden="true"></span>
-    <span class="rs-telemetry-text">Live telemetry</span>
-    <span class="rs-telemetry-sub" id="rsTelemetrySub">Syncing system metrics</span>
+  <div class="rs-cc-grid">
+    <section class="rs-cc-card">
+      <div class="rs-cc-kicker">Realtime stream</div>
+      <div class="rs-cc-title">Threat feed</div>
+      <div class="rs-cc-feed" id="rsThreatFeed">
+        <div class="rs-cc-empty">Connecting to live threat feed…</div>
+      </div>
+    </section>
+
+    <section class="rs-cc-card">
+      <div class="rs-cc-kicker">Telemetry</div>
+      <div class="rs-cc-title">System resources</div>
+      <div class="rs-cc-metrics">
+        <div class="rs-cc-metric"><div class="k">CPU</div><div class="v" id="rsCpuVal">—</div><div class="bar"><i id="rsCpuBar"></i></div></div>
+        <div class="rs-cc-metric"><div class="k">Memory</div><div class="v" id="rsRamVal">—</div><div class="bar"><i id="rsRamBar"></i></div></div>
+        <div class="rs-cc-metric"><div class="k">Disk</div><div class="v" id="rsDiskVal">—</div><div class="bar"><i id="rsDiskBar"></i></div></div>
+        <div class="rs-cc-metric"><div class="k">Integrity</div><div class="v" style="font-size:0.95rem">{% if integrity and integrity.has_baseline %}{{ integrity.hash_count }} hashes{% else %}No baseline{% endif %}</div></div>
+      </div>
+      <div class="whitelist-section rs-whitelist-v2" style="margin-top:16px">
+        <label class="whitelist-label" for="authToolInput">Whitelist trusted tool</label>
+        <div class="whitelist-input-group">
+          <input type="text" class="whitelist-input" id="authToolInput" placeholder="e.g. nmap" autocomplete="off"/>
+          <button type="button" class="whitelist-btn" onclick="authorizeFromInput()" aria-label="Authorize tool">→</button>
+        </div>
+      </div>
+      <div class="ops-links" style="margin-top:14px">
+        <a href="/processes" class="ops-link">Processes</a>
+        <a href="/network" class="ops-link">Network</a>
+        <a href="/quarantine" class="ops-link">Quarantine</a>
+        <a href="/activity" class="ops-link">Activity</a>
+        <a href="/terminal" class="ops-link">Console</a>
+      </div>
+    </section>
   </div>
 
-  <div class="main-grid rs-main-grid-v2">
-    <div class="col-stack">
-      <section class="panel panel-health rs-panel-hero">
-        <div class="panel-header">
-          <span class="panel-title">
-            <svg class="panel-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-            </svg>
-            System Health
-          </span>
-          <span class="panel-badge rs-badge-live">LIVE</span>
-        </div>
-        <div class="health-score-display">
-          <div class="health-score-circle">
-            <svg class="health-ring" viewBox="0 0 100 100">
-              <circle class="health-ring-bg" cx="50" cy="50" r="42" fill="none" stroke="rgba(212,175,55,0.12)" stroke-width="6"/>
-              <circle class="health-ring-fill" id="healthRing" cx="50" cy="50" r="42" fill="none" stroke="var(--rs-gold)" stroke-width="6" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="13" transform="rotate(-90 50 50)"/>
-            </svg>
-            <div class="health-score-value" id="healthValue">95</div>
-          </div>
-          <div class="health-score-label">Composite Score</div>
-        </div>
-      </section>
-
-      <section class="panel rs-panel-metrics">
-        <div class="panel-header">
-          <span class="panel-title">
-            <svg class="panel-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-              <line x1="8" y1="21" x2="16" y2="21"/>
-              <line x1="12" y1="17" x2="12" y2="21"/>
-            </svg>
-            System Resources
-          </span>
-          <span class="panel-badge">METRICS</span>
-        </div>
-        <div class="metrics-grid-modern">
-          <div class="metric-card-modern">
-            <div class="metric-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="4" y="4" width="16" height="16" rx="2"/>
-                <rect x="9" y="9" width="6" height="6"/>
-                <line x1="9" y1="1" x2="9" y2="4"/>
-                <line x1="15" y1="1" x2="15" y2="4"/>
-                <line x1="9" y1="20" x2="9" y2="23"/>
-                <line x1="15" y1="20" x2="15" y2="23"/>
-                <line x1="20" y1="9" x2="23" y2="9"/>
-                <line x1="20" y1="14" x2="23" y2="14"/>
-                <line x1="1" y1="9" x2="4" y2="9"/>
-                <line x1="1" y1="14" x2="4" y2="14"/>
-              </svg>
-            </div>
-            <div class="metric-info">
-              <div class="metric-label">CPU Usage</div>
-              <div class="metric-value" id="cpuValue">—</div>
-              <div class="progress-bar-modern"><div class="progress-fill" id="cpuBar" style="width:0%"></div></div>
-            </div>
-          </div>
-          <div class="metric-card-modern">
-            <div class="metric-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 12h20"/><path d="M2 12l5-5"/><path d="M2 12l5 5"/><path d="M22 12l-5-5"/><path d="M22 12l-5 5"/><rect x="8" y="4" width="8" height="16" rx="1"/>
-              </svg>
-            </div>
-            <div class="metric-info">
-              <div class="metric-label">Memory</div>
-              <div class="metric-value" id="ramValue">—</div>
-              <div class="progress-bar-modern"><div class="progress-fill" id="ramBar" style="width:0%"></div></div>
-            </div>
-          </div>
-          <div class="metric-card-modern">
-            <div class="metric-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
-              </svg>
-            </div>
-            <div class="metric-info">
-              <div class="metric-label">Disk Usage</div>
-              <div class="metric-value" id="diskValue">—</div>
-              <div class="progress-bar-modern"><div class="progress-fill" id="diskBar" style="width:0%"></div></div>
-            </div>
-          </div>
-          <div class="metric-card-modern">
-            <div class="metric-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>
-              </svg>
-            </div>
-            <div class="metric-info">
-              <div class="metric-label">Network In</div>
-              <div class="metric-value" id="netValue">0.00 MB/s</div>
-              <div class="progress-bar-modern"><div class="progress-fill" id="netBar" style="width:10%"></div></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel rs-panel-integrity">
-        <div class="panel-header">
-          <span class="panel-title">
-            <svg class="panel-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
-            Integrity Baseline
-          </span>
-          <span class="panel-badge">SHA-256</span>
-        </div>
-        {% if integrity %}
-        <div class="rs-intel-list">
-          <div class="rs-intel-row"><span class="rs-intel-k">Tool</span><span class="rs-intel-v">{{ integrity.tool }}</span></div>
-          <div class="rs-intel-row"><span class="rs-intel-k">Hash</span><span class="rs-intel-v-sm">{{ integrity.hash }}</span></div>
-          <div class="rs-intel-row"><span class="rs-intel-k">Timestamp</span><span class="rs-intel-v-sm">{{ integrity.timestamp }}</span></div>
-        </div>
-        {% else %}
-        <p class="card-note">No baseline recorded. Run <code>shield init</code> in the terminal to establish a reference.</p>
-        {% endif %}
-      </section>
-    </div>
-
-    <div class="col-center rs-col-quick">
-      <section class="panel panel-controls rs-quick-panel">
-        <div class="panel-header">
-          <span class="panel-title">
-            <svg class="panel-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-            </svg>
-            Quick Actions
-          </span>
-          <span class="panel-badge rs-badge-actions">OPERATOR</span>
-        </div>
-        <p class="rs-quick-lead">Core engine controls. Sharper actions, fewer distractions.</p>
-        <div class="rs-quick-grid">
-          <button type="button" class="rs-quick-btn rs-quick-primary" onclick="runCmd('shield quick')">
-            <span class="rs-quick-ic" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            </span>
-            <span class="rs-quick-txt"><strong>Quick Scan</strong><em>Fast surface pass</em></span>
-          </button>
-          <button type="button" class="rs-quick-btn rs-quick-primary" onclick="runCmd('shield')">
-            <span class="rs-quick-ic" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            </span>
-            <span class="rs-quick-txt"><strong>Full Scan</strong><em>Deep engine run</em></span>
-          </button>
-          <button type="button" class="rs-quick-btn" onclick="runCmd('shield status')">
-            <span class="rs-quick-ic" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-            </span>
-            <span class="rs-quick-txt"><strong>Status</strong><em>Shield state</em></span>
-          </button>
-          <button type="button" class="rs-quick-btn" onclick="runCmd('shield net')">
-            <span class="rs-quick-ic" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
-            </span>
-            <span class="rs-quick-txt"><strong>Network</strong><em>Sockets & listeners</em></span>
-          </button>
-          <button type="button" class="rs-quick-btn" onclick="runCmd('shield proc')">
-            <span class="rs-quick-ic" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-            </span>
-            <span class="rs-quick-txt"><strong>Processes</strong><em>Inspect activity</em></span>
-          </button>
-          <button type="button" class="rs-quick-btn" onclick="runCmd('shield logs')">
-            <span class="rs-quick-ic" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
-            </span>
-            <span class="rs-quick-txt"><strong>Logs</strong><em>Recent entries</em></span>
-          </button>
-        </div>
-
-        <div class="whitelist-section rs-whitelist-v2">
-          <label class="whitelist-label" for="authToolInput">Whitelist trusted tool</label>
-          <div class="whitelist-input-group">
-            <input type="text" class="whitelist-input" id="authToolInput" placeholder="e.g. nmap" autocomplete="off"/>
-            <button type="button" class="whitelist-btn" onclick="authorizeFromInput()" aria-label="Authorize tool">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel rs-ops-panel">
-        <div class="panel-header">
-          <span class="panel-title">
-            <svg class="panel-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="4 17 10 11 4 5"/>
-              <line x1="12" y1="19" x2="20" y2="19"/>
-            </svg>
-            Console
-          </span>
-          <span class="panel-badge"><a href="/terminal" style="color:inherit;text-decoration:none;">Full ↗</a></span>
-        </div>
-        <p class="rs-ops-lead-text">Actions run through the engine. Open the full terminal for verbose output.</p>
-        <div class="ops-links">
-          <a href="/processes" class="ops-link">Processes</a>
-          <a href="/network" class="ops-link">Network</a>
-          <a href="/quarantine" class="ops-link">Quarantine</a>
-          <a href="/rules" class="ops-link">Rules</a>
-        </div>
-      </section>
-    </div>
-
-    <div class="col-stack">
-      <section class="panel rs-threat-panel">
-        <div class="panel-header">
-          <span class="panel-title">
-            <svg class="panel-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-            Threat Level
-          </span>
-        </div>
-        <div class="threat-level-display">
-          <div class="threat-meter"><div class="threat-fill" id="threatLiquid" style="height: 20%;"></div></div>
-          <div class="threat-label" id="threatValue">LOW</div>
-        </div>
-      </section>
-
-      <section class="panel panel-grow rs-activity-panel">
-        <div class="panel-header">
-          <span class="panel-title">
-            <svg class="panel-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
-            </svg>
-            Activity
-          </span>
-          <span class="panel-badge"><a href="/activity" style="color:inherit;text-decoration:none;">View all ↗</a></span>
-        </div>
-        <p class="card-note rs-card-note">Recent alerts and kills live in Activity. This deck stays focused on controls and health.</p>
-        <a href="/activity" class="rs-activity-link">
-          <span>Open timeline</span>
-          <span class="rs-activity-counts">{{ alert_count }} alerts · {{ kill_count }} kills</span>
-        </a>
-      </section>
-    </div>
-  </div>
-
-  <div class="rs-bottom-bars" aria-label="System status bars">
-    <div class="rs-bottom-bar-block">
-      <div class="rs-bottom-bar-head"><span>System Health</span><span id="rsBottomHealthVal">95%</span></div>
-      <div class="rs-bottom-bar-track"><div class="rs-bottom-bar-fill rs-fill-health" id="rsBottomHealthFill" style="width:95%"></div></div>
-    </div>
-    <div class="rs-bottom-bar-block">
-      <div class="rs-bottom-bar-head"><span>Threat Level</span><span id="rsBottomThreatVal">LOW</span></div>
-      <div class="rs-bottom-bar-track"><div class="rs-bottom-bar-fill rs-fill-threat" id="rsBottomThreatFill" style="width:20%"></div></div>
-    </div>
-  </div>
-
-  <div class="rs-scan-strip" id="rsScanStrip" role="status" aria-live="polite">
+  <div class="rs-scan-strip" id="rsScanStrip" role="status" aria-live="polite" style="margin-top:16px">
     <div class="rs-scan-strip-inner">
       <div class="rs-scan-strip-head">
         <div class="rs-scan-strip-title"><span class="rs-scan-dot" id="rsScanStripDot" aria-hidden="true"></span><span id="rsScanStripLabel">Ready</span></div>
         <button type="button" class="rs-scan-strip-toggle" id="rsScanStripToggle" aria-expanded="false">Show details</button>
       </div>
-      <div class="rs-scan-strip-msg" id="rsScanStripMsg">No scan running. Use Quick or Full Scan.</div>
+      <div class="rs-scan-strip-msg" id="rsScanStripMsg">Arm monitor + auto-kill for continuous elimination. Use Full Sweep for deep malware pass.</div>
       <div class="rs-scan-strip-body" id="rsScanStripBody">
         <div class="rs-scan-strip-summary" id="rsScanStripSummary"></div>
         <div class="rs-scan-strip-reco" id="rsScanStripReco"></div>
@@ -289,9 +111,9 @@
     </div>
   </div>
 
-  <footer class="rs-dash-footer">
+  <footer class="rs-dash-footer" style="margin-top:22px">
     <div class="rs-dash-footer-inner">
-      <span class="rs-dash-footer-brand">Rocky Shield</span>
+      <span class="rs-dash-footer-brand">Rocky Shield v5</span>
       <span class="rs-dash-footer-sep">·</span>
       <span class="rs-dash-footer-co">Great Turbinez Inc</span>
       <span class="rs-dash-footer-sep">·</span>
@@ -300,7 +122,6 @@
   </footer>
 </div>
 
-<!-- Full-screen terminal modal (multipage) -->
 <div class="rs-term-modal" id="rsTermModal" aria-hidden="true" role="dialog" aria-labelledby="rsTermModalTitleDash">
   <div class="rs-term-modal-backdrop" onclick="rsRequestCloseTermModal()"></div>
   <div class="rs-term-modal-dialog rs-term-modal-dialog-multipage" id="rsTermModalDialog" role="document">
@@ -309,7 +130,7 @@
         <span class="rs-term-modal-shield" aria-hidden="true">R</span>
         <div>
           <div class="rs-term-modal-title" id="rsTermModalTitleDash">Rocky Shield Console</div>
-          <div class="rs-term-modal-sub">Console · stages · summary</div>
+          <div class="rs-term-modal-sub">Engine output · live actions</div>
         </div>
       </div>
       <div class="rs-term-modal-actions">
@@ -318,206 +139,15 @@
       </div>
     </div>
     <div class="rs-term-modal-body">
-      <div class="rs-term-tabs" role="tablist" aria-label="Terminal views">
-        <button type="button" class="rs-term-tab active" id="rsTermTabConsole" role="tab" onclick="if(window.rsTermModalSetPage)rsTermModalSetPage('console')">Console</button>
-        <button type="button" class="rs-term-tab" id="rsTermTabScan" role="tab" onclick="if(window.rsTermModalSetPage)rsTermModalSetPage('scan')">Scan stages</button>
-        <button type="button" class="rs-term-tab" id="rsTermTabSummary" role="tab" onclick="if(window.rsTermModalSetPage)rsTermModalSetPage('summary')">Summary</button>
-      </div>
-      <div class="rs-term-modal-toolbar">
-        <span class="rs-ops-hint">Socket: <span id="connStatusInline" style="color:var(--rs-gold-bright);">…</span> · <span id="rsTermPhaseLabel">Idle</span></span>
-        <span class="rs-ops-hint" id="rsTermExitCode" style="color:var(--rs-text-3);margin-left:auto;"></span>
-        <button type="button" class="rs-ops-clear" id="clearOutputBtnDash" onclick="if(typeof clearScreen==='function')clearScreen();">Clear</button>
-      </div>
-      <div class="rs-term-page" id="rsTermPageConsole">
-        <div class="terminal-output rs-term-modal-output" id="actionOutputDash" aria-live="polite">
-          <div class="term-line term-system">Rocky Shield terminal window</div>
-          <div class="term-line term-muted">────────────────────────────────────────</div>
-          <div class="term-line term-ok">Ready. Use Quick Actions to run scans.</div>
-        </div>
-      </div>
-      <div class="rs-term-page" id="rsTermPageScan" style="display:none;">
-        <div class="rs-term-stage-card">
-          <div class="rs-term-stage-title">Run stages</div>
-          <div class="rs-term-stage-list">
-            <div class="rs-term-stage-item" id="rsTermStep_idle"><span class="rs-term-stage-dot"></span><div><strong>Idle</strong><span>Waiting for a command.</span></div></div>
-            <div class="rs-term-stage-item" id="rsTermStep_prep"><span class="rs-term-stage-dot"></span><div><strong>Preparing</strong><span>Command sent to engine.</span></div></div>
-            <div class="rs-term-stage-item" id="rsTermStep_run"><span class="rs-term-stage-dot"></span><div><strong>Running</strong><span>Streaming output in Console tab.</span></div></div>
-            <div class="rs-term-stage-item" id="rsTermStep_done"><span class="rs-term-stage-dot"></span><div><strong>Complete</strong><span>Exit detected; open Summary tab.</span></div></div>
-          </div>
-          <p class="rs-term-stage-note">Dock to continue working; notifications fire on completion.</p>
-        </div>
-      </div>
-      <div class="rs-term-page" id="rsTermPageSummary" style="display:none;">
-        <div class="rs-term-stage-card rs-term-summary-card">
-          <div class="rs-term-stage-title">Latest run summary</div>
-          <div class="rs-scan-strip-summary" id="rsScanStripSummary">No completed run yet.</div>
-          <div class="rs-scan-strip-reco" id="rsScanStripReco" style="margin-top:1rem;"></div>
-          <div class="rs-term-summary-actions">
-            <a class="rs-quick-btn" href="/activity" style="text-decoration:none;justify-content:center;"><span class="rs-quick-txt"><strong>View Activity</strong><em>Alerts & kills</em></span></a>
-            <a class="rs-quick-btn" href="/processes" style="text-decoration:none;justify-content:center;"><span class="rs-quick-txt"><strong>Processes</strong><em>Inspect / stop</em></span></a>
-            <a class="rs-quick-btn" href="/network" style="text-decoration:none;justify-content:center;"><span class="rs-quick-txt"><strong>Network</strong><em>Connections</em></span></a>
-          </div>
-        </div>
-      </div>
+      <div id="actionOutputDash" class="term-output" style="min-height:280px"></div>
     </div>
-    <div class="rs-term-modal-resize" id="rsTermResize" aria-hidden="true"></div>
   </div>
 </div>
-<button type="button" class="rs-term-dock" id="rsTermDockBtn" aria-label="Restore terminal" onclick="rsRestoreTermModal()" style="display:none;">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-</button>
 {% endblock %}
 
 {% block scripts %}
-<script>
-(function(){
-  var dashOut = document.getElementById('actionOutputDash');
-  var csd = document.getElementById('clearOutputBtnDash');
-  if (dashOut) { dashOut.id = 'actionOutput'; }
-  if (csd) { csd.id = 'clearOutputBtn'; }
-})();
-</script>
+<script src="{{ url_for('static', filename='js/deck.js') }}"></script>
 <script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
 <script src="{{ url_for('static', filename='js/terminal_modal.js') }}"></script>
-<script src="{{ url_for('static', filename='js/deck.js') }}"></script>
-<script>
-(function(){
-  var alertCountInit = {{ alert_count|int }};
-  var killCountInit = {{ kill_count|int }};
-  var refreshTimer = null;
-
-  window.rsSetTelemetryPulse = function(active){
-    var el = document.getElementById('rsTelemetryPulse');
-    var sub = document.getElementById('rsTelemetrySub');
-    if (!el) return;
-    if (active) {
-      el.classList.add('is-pulse');
-      if (sub) sub.textContent = 'Processing / updating…';
-    } else {
-      el.classList.remove('is-pulse');
-      if (sub) sub.textContent = 'Metrics refreshed';
-    }
-  };
-  function setTelemetryPulse(active){ window.rsSetTelemetryPulse(active); }
-
-  async function fetchJson(url) {
-    var res = await fetch(url, { credentials: 'same-origin' });
-    if (!res.ok) throw new Error(res.status);
-    return res.json();
-  }
-
-  // no-op legacy toggle (kept for safety)
-  window.toggleAutoRefresh = function(el){ /* deprecated */ };
-
-  async function refreshAuthenticMetrics() {
-    setTelemetryPulse(true);
-    try {
-      var data = await fetchJson('/api/telemetry');
-      if (!data) return;
-      var cpu = data.cpu, memory = data.memory, disk = data.disk, net = data.network || {};
-      if (cpu !== undefined && cpu !== null) {
-        var cv = document.getElementById('cpuValue'); if (cv) cv.textContent = cpu + '%';
-        var cb = document.getElementById('cpuBar'); if (cb) cb.style.width = cpu + '%';
-      }
-      if (memory !== undefined && memory !== null) {
-        var rv = document.getElementById('ramValue'); if (rv) rv.textContent = memory + '%';
-        var rb = document.getElementById('ramBar'); if (rb) rb.style.width = memory + '%';
-      }
-      if (disk !== undefined && disk !== null) {
-        var dv = document.getElementById('diskValue'); if (dv) dv.textContent = disk + '%';
-        var db = document.getElementById('diskBar'); if (db) db.style.width = disk + '%';
-      }
-      if (net.in !== undefined && net.in !== null) {
-        var mb = (Number(net.in) / 1024 / 1024);
-        var nv = document.getElementById('netValue'); if (nv) nv.textContent = isFinite(mb) ? mb.toFixed(2) + ' MB/s' : '0.00 MB/s';
-      }
-      var health = Math.max(0, Math.min(100, 100 - (Number(cpu)||0) * 0.3 - (Number(memory)||0) * 0.3 - (Number(disk)||0) * 0.15));
-      var hv = document.getElementById('healthValue');
-      var hr = document.getElementById('healthRing');
-      if (hv) hv.textContent = String(Math.round(health));
-      if (hr) {
-        var offset = 264 - (264 * health / 100);
-        hr.style.strokeDashoffset = offset;
-        hr.classList.remove('warning', 'critical');
-        if (health < 50) hr.classList.add('critical');
-        else if (health < 75) hr.classList.add('warning');
-      }
-      var bh = document.getElementById('rsBottomHealthFill');
-      var bhv = document.getElementById('rsBottomHealthVal');
-      if (bh) bh.style.width = Math.round(health) + '%';
-      if (bhv) bhv.textContent = Math.round(health) + '%';
-
-      var tl = alertCountInit > 5 || killCountInit > 10 ? 'CRITICAL' : alertCountInit > 2 || killCountInit > 3 ? 'HIGH' : alertCountInit > 0 ? 'MEDIUM' : 'LOW';
-      var tv = document.getElementById('threatValue');
-      var ta = { 'LOW': 20, 'MEDIUM': 50, 'HIGH': 75, 'CRITICAL': 95 };
-      var tlq = document.getElementById('threatLiquid');
-      if (tv) {
-        tv.textContent = tl;
-        tv.classList.remove('warning', 'critical');
-        if (tl === 'CRITICAL' || tl === 'HIGH') tv.classList.add('critical');
-        else if (tl === 'MEDIUM') tv.classList.add('warning');
-      }
-      if (tlq) {
-        tlq.style.height = (ta[tl] || 20) + '%';
-        tlq.classList.remove('warning', 'critical');
-        if (tl === 'CRITICAL' || tl === 'HIGH') tlq.classList.add('critical');
-        else if (tl === 'MEDIUM') tlq.classList.add('warning');
-      }
-      var btf = document.getElementById('rsBottomThreatFill');
-      var btv = document.getElementById('rsBottomThreatVal');
-      if (btf) btf.style.width = (ta[tl] || 20) + '%';
-      if (btv) btv.textContent = tl;
-    } catch (e) {
-      console.warn('Metrics refresh failed:', e);
-    } finally {
-      setTimeout(function(){ setTelemetryPulse(false); }, 400);
-    }
-  }
-
-  refreshAuthenticMetrics();
-  refreshTimer = setInterval(refreshAuthenticMetrics, 5000);
-
-  window.toggleMonitor = function() {
-    var el = document.getElementById('monitorSwitch');
-    if (el && el.classList.contains('active')) runCmd('shield stop'); else runCmd('shield start');
-  };
-  window.toggleAutokill = function() {
-    var el = document.getElementById('autokillSwitch');
-    if (el && el.classList.contains('active')) runCmd('shield autokill off'); else runCmd('shield autokill on');
-  };
-  window.requestAdminPrivileges = function() {
-    var btn = document.getElementById('adminToggleBtn');
-    var isElevated = btn && btn.classList.contains('elevated');
-    if (isElevated) {
-      window.location.reload();
-      return;
-    }
-    fetch('/api/csrf', { credentials: 'same-origin' })
-      .then(function(r) { return r.json(); })
-      .then(function(j) {
-        var tok = (j && j.csrf_token) ? j.csrf_token : '';
-        return fetch('/api/admin/elevate', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'X-CSRF-Token': tok }
-        }).then(function(r) { return r.json(); });
-      })
-      .then(function(data) {
-        if (data && data.success) {
-          if (data.reload) {
-            window.location.reload();
-          } else if (data.message) {
-            alert(data.message);
-          }
-        } else {
-          alert('Failed to elevate privileges: ' + (data && data.error ? data.error : 'Unknown error'));
-        }
-      })
-      .catch(function(e) {
-        console.error('Admin elevation failed:', e);
-        alert('Failed to request admin privileges. Check console for details.');
-      });
-  };
-})();
-</script>
+<script src="{{ url_for('static', filename='js/command_center.js') }}"></script>
 {% endblock %}
