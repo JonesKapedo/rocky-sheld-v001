@@ -1,145 +1,127 @@
 {% extends "base.html" %}
 {% block title %}Rocky Shield — Command Center{% endblock %}
+{% block body_class %}rs-app-body{% endblock %}
 {% block head %}
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 {% endblock %}
 
 {% block body %}
 <div class="page-transition-overlay" id="pageTransition" aria-hidden="true"></div>
-{% include '_header.html' %}
-
-<div class="rs-cc-shell">
-  <div class="rs-cc-headbar">
-    <div>
-      <div class="rs-cc-kicker">Rocky Shield v5 · unified defense engine</div>
-      <h1>COMMAND <span>CENTER</span></h1>
-      <p class="rs-cc-sub">Real-time elimination · malware sweep · live threat intelligence</p>
+<div class="rs-app-shell">
+  {% include '_sidebar.html' %}
+  <div class="rs-main-column">
+    <div class="rs-topstrip">
+      <div class="rs-topstrip-title">Command <span>Center</span></div>
+      <div class="rs-topstrip-actions">
+        <div class="rs-clock-pill" id="deckClock">--:--:--</div>
+        <span class="rs-user-chip-name" style="font-family:var(--font-mono);font-size:0.72rem;color:rgba(255,255,255,0.55)">{{ user }}</span>
+      </div>
     </div>
-    <div class="rs-clock-pill" id="deckClock">--:--:--</div>
-  </div>
 
-  <div class="rs-cc-hero">
-    <section class="rs-cc-card">
-      <div class="rs-cc-kicker">System posture</div>
-      <div class="rs-cc-title">Health & protection</div>
-      <div class="rs-cc-score-row">
-        <div class="rs-cc-score" id="rsHealthScore">{{ health_score or 95 }}</div>
-        <div class="rs-cc-score-meta">
-          Composite health score<br/>
-          Derived from load, alerts, and live eliminations
+    <div class="rs-content">
+      <div class="rs-cc-shell" style="padding:0;max-width:none">
+        <div class="rs-cc-headbar">
+          <div>
+            <div class="rs-cc-kicker">Rocky Shield v5 · malware intel + live defense</div>
+            <h1>COMMAND <span>CENTER</span></h1>
+            <p class="rs-cc-sub">Real-time elimination · YARA/hash reputation · live threat feed</p>
+          </div>
         </div>
-      </div>
-      <div class="rs-cc-pill-row">
-        <span class="rs-cc-pill"><span class="dot {% if monitor %}on{% endif %}" id="rsMonDot"></span><span id="rsMonLabel">{% if monitor %}Monitor ON{% else %}Monitor OFF{% endif %}</span></span>
-        <span class="rs-cc-pill"><span class="dot {% if autokill %}armed{% endif %}" id="rsAkDot"></span><span id="rsAkLabel">{% if autokill %}Auto-kill ARMED{% else %}Auto-kill OFF{% endif %}</span></span>
-        <span class="rs-cc-pill" id="rsArmedLabel">{% if monitor and autokill %}Protection ARMED{% else %}Protection passive{% endif %}</span>
-      </div>
-    </section>
 
-    <section class="rs-cc-card">
-      <div class="rs-cc-kicker">Operator actions</div>
-      <div class="rs-cc-title">Sweep & eliminate</div>
-      <div class="rs-cc-actions">
-        <button type="button" class="rs-cc-action primary" onclick="runCmd('shield quick')"><strong>Quick Sweep</strong><em>Processes + network, fast</em></button>
-        <button type="button" class="rs-cc-action primary" onclick="runCmd('shield')"><strong>Full Malware Sweep</strong><em>8-layer deep scan</em></button>
-        <button type="button" class="rs-cc-action" onclick="runCmd('shield start')"><strong>Arm Monitor</strong><em>Real-time protection loop</em></button>
-        <button type="button" class="rs-cc-action" onclick="runCmd('shield autokill on')"><strong>Enable Auto-Kill</strong><em>Eliminate on detection</em></button>
-        <button type="button" class="rs-cc-action" onclick="runCmd('shield net')"><strong>Network Hunt</strong><em>Listeners & C2 ports</em></button>
-        <button type="button" class="rs-cc-action" onclick="runCmd('shield proc')"><strong>Process Hunt</strong><em>Kill suspicious tools</em></button>
-      </div>
-    </section>
+        <div class="rs-cc-hero">
+          <section class="rs-cc-card">
+            <div class="rs-cc-kicker">System posture</div>
+            <div class="rs-cc-title">Health & protection</div>
+            <div class="rs-cc-score-row">
+              <div class="rs-cc-score" id="rsHealthScore">{{ health_score or 95 }}</div>
+              <div class="rs-cc-score-meta">Composite health score<br/>Load, alerts, and live eliminations</div>
+            </div>
+            <div class="rs-cc-pill-row">
+              <span class="rs-cc-pill"><span class="dot {% if monitor %}on{% endif %}" id="rsMonDot"></span><span id="rsMonLabel">{% if monitor %}Monitor ON{% else %}Monitor OFF{% endif %}</span></span>
+              <span class="rs-cc-pill"><span class="dot {% if autokill %}armed{% endif %}" id="rsAkDot"></span><span id="rsAkLabel">{% if autokill %}Auto-kill ARMED{% else %}Auto-kill OFF{% endif %}</span></span>
+              <span class="rs-cc-pill" id="rsArmedLabel">{% if monitor and autokill %}Protection ARMED{% else %}Protection passive{% endif %}</span>
+            </div>
+          </section>
 
-    <section class="rs-cc-card">
-      <div class="rs-cc-kicker">Threat intelligence</div>
-      <div class="rs-cc-title">Live threat level</div>
-      <div class="rs-cc-threat-level LOW" id="rsThreatLevel">LOW</div>
-      <div class="rs-cc-score-meta" style="margin-top:8px">Score <strong id="rsThreatScore">0</strong> · from detections, kills, and severity</div>
-      <div class="rs-cc-meter"><span id="rsThreatMeterFill" style="width:12%"></span></div>
-      <div class="rs-cc-pill-row">
-        <span class="rs-cc-pill">{{ alert_count }} alerts</span>
-        <span class="rs-cc-pill">{{ kill_count }} kills</span>
-      </div>
-    </section>
-  </div>
+          <section class="rs-cc-card">
+            <div class="rs-cc-kicker">Operator actions</div>
+            <div class="rs-cc-title">Sweep & eliminate</div>
+            <div class="rs-cc-actions">
+              <button type="button" class="rs-cc-action primary" onclick="runCmd('shield quick')"><strong>Quick Sweep</strong><em>Processes + network</em></button>
+              <button type="button" class="rs-cc-action primary" onclick="runCmd('shield')"><strong>Full Malware Sweep</strong><em>Deep engine scan</em></button>
+              <button type="button" class="rs-cc-action" onclick="runCmd('shield start')"><strong>Arm Monitor</strong><em>Real-time loop</em></button>
+              <button type="button" class="rs-cc-action" onclick="runCmd('shield autokill on')"><strong>Enable Auto-Kill</strong><em>Eliminate on detect</em></button>
+              <button type="button" class="rs-cc-action" onclick="runIntelScan()"><strong>Intel Scan</strong><em>YARA + hash reputation</em></button>
+              <button type="button" class="rs-cc-action" onclick="runCmd('shield proc')"><strong>Process Hunt</strong><em>Suspicious tools</em></button>
+            </div>
+          </section>
 
-  <div class="rs-cc-grid">
-    <section class="rs-cc-card">
-      <div class="rs-cc-kicker">Realtime stream</div>
-      <div class="rs-cc-title">Threat feed</div>
-      <div class="rs-cc-feed" id="rsThreatFeed">
-        <div class="rs-cc-empty">Connecting to live threat feed…</div>
-      </div>
-    </section>
-
-    <section class="rs-cc-card">
-      <div class="rs-cc-kicker">Telemetry</div>
-      <div class="rs-cc-title">System resources</div>
-      <div class="rs-cc-metrics">
-        <div class="rs-cc-metric"><div class="k">CPU</div><div class="v" id="rsCpuVal">—</div><div class="bar"><i id="rsCpuBar"></i></div></div>
-        <div class="rs-cc-metric"><div class="k">Memory</div><div class="v" id="rsRamVal">—</div><div class="bar"><i id="rsRamBar"></i></div></div>
-        <div class="rs-cc-metric"><div class="k">Disk</div><div class="v" id="rsDiskVal">—</div><div class="bar"><i id="rsDiskBar"></i></div></div>
-        <div class="rs-cc-metric"><div class="k">Integrity</div><div class="v" style="font-size:0.95rem">{% if integrity and integrity.has_baseline %}{{ integrity.hash_count }} hashes{% else %}No baseline{% endif %}</div></div>
-      </div>
-      <div class="whitelist-section rs-whitelist-v2" style="margin-top:16px">
-        <label class="whitelist-label" for="authToolInput">Whitelist trusted tool</label>
-        <div class="whitelist-input-group">
-          <input type="text" class="whitelist-input" id="authToolInput" placeholder="e.g. nmap" autocomplete="off"/>
-          <button type="button" class="whitelist-btn" onclick="authorizeFromInput()" aria-label="Authorize tool">→</button>
+          <section class="rs-cc-card">
+            <div class="rs-cc-kicker">Threat intelligence</div>
+            <div class="rs-cc-title">Live threat level</div>
+            <div class="rs-cc-threat-level LOW" id="rsThreatLevel">LOW</div>
+            <div class="rs-cc-score-meta" style="margin-top:8px">Score <strong id="rsThreatScore">0</strong> · detections + severity</div>
+            <div class="rs-cc-meter"><span id="rsThreatMeterFill" style="width:12%"></span></div>
+            <div class="rs-cc-pill-row">
+              <span class="rs-cc-pill">{{ alert_count }} alerts</span>
+              <span class="rs-cc-pill">{{ kill_count }} kills</span>
+              <span class="rs-cc-pill" id="rsIntelPill">Intel ready</span>
+            </div>
+          </section>
         </div>
-      </div>
-      <div class="ops-links" style="margin-top:14px">
-        <a href="/processes" class="ops-link">Processes</a>
-        <a href="/network" class="ops-link">Network</a>
-        <a href="/quarantine" class="ops-link">Quarantine</a>
-        <a href="/activity" class="ops-link">Activity</a>
-        <a href="/terminal" class="ops-link">Console</a>
-      </div>
-    </section>
-  </div>
 
-  <div class="rs-scan-strip" id="rsScanStrip" role="status" aria-live="polite" style="margin-top:16px">
-    <div class="rs-scan-strip-inner">
-      <div class="rs-scan-strip-head">
-        <div class="rs-scan-strip-title"><span class="rs-scan-dot" id="rsScanStripDot" aria-hidden="true"></span><span id="rsScanStripLabel">Ready</span></div>
-        <button type="button" class="rs-scan-strip-toggle" id="rsScanStripToggle" aria-expanded="false">Show details</button>
-      </div>
-      <div class="rs-scan-strip-msg" id="rsScanStripMsg">Arm monitor + auto-kill for continuous elimination. Use Full Sweep for deep malware pass.</div>
-      <div class="rs-scan-strip-body" id="rsScanStripBody">
-        <div class="rs-scan-strip-summary" id="rsScanStripSummary"></div>
-        <div class="rs-scan-strip-reco" id="rsScanStripReco"></div>
-      </div>
-    </div>
-  </div>
+        <div class="rs-cc-grid">
+          <section class="rs-cc-card">
+            <div class="rs-cc-kicker">Realtime stream</div>
+            <div class="rs-cc-title">Threat feed</div>
+            <div class="rs-cc-feed" id="rsThreatFeed">
+              <div class="rs-cc-empty">Connecting to live threat feed…</div>
+            </div>
+          </section>
 
-  <footer class="rs-dash-footer" style="margin-top:22px">
-    <div class="rs-dash-footer-inner">
-      <span class="rs-dash-footer-brand">Rocky Shield v5</span>
-      <span class="rs-dash-footer-sep">·</span>
-      <span class="rs-dash-footer-co">Great Turbinez Inc</span>
-      <span class="rs-dash-footer-sep">·</span>
-      <span class="rs-dash-footer-year">2026</span>
-    </div>
-  </footer>
-</div>
-
-<div class="rs-term-modal" id="rsTermModal" aria-hidden="true" role="dialog" aria-labelledby="rsTermModalTitleDash">
-  <div class="rs-term-modal-backdrop" onclick="rsRequestCloseTermModal()"></div>
-  <div class="rs-term-modal-dialog rs-term-modal-dialog-multipage" id="rsTermModalDialog" role="document">
-    <div class="rs-term-modal-head" id="rsTermModalHead">
-      <div class="rs-term-modal-hero">
-        <span class="rs-term-modal-shield" aria-hidden="true">R</span>
-        <div>
-          <div class="rs-term-modal-title" id="rsTermModalTitleDash">Rocky Shield Console</div>
-          <div class="rs-term-modal-sub">Engine output · live actions</div>
+          <section class="rs-cc-card">
+            <div class="rs-cc-kicker">Telemetry</div>
+            <div class="rs-cc-title">System resources</div>
+            <div class="rs-cc-metrics">
+              <div class="rs-cc-metric"><div class="k">CPU</div><div class="v" id="rsCpuVal">—</div><div class="bar"><i id="rsCpuBar"></i></div></div>
+              <div class="rs-cc-metric"><div class="k">Memory</div><div class="v" id="rsRamVal">—</div><div class="bar"><i id="rsRamBar"></i></div></div>
+              <div class="rs-cc-metric"><div class="k">Disk</div><div class="v" id="rsDiskVal">—</div><div class="bar"><i id="rsDiskBar"></i></div></div>
+              <div class="rs-cc-metric"><div class="k">Integrity</div><div class="v" style="font-size:0.95rem">{% if integrity and integrity.has_baseline %}{{ integrity.hash_count }} hashes{% else %}No baseline{% endif %}</div></div>
+            </div>
+            <div class="whitelist-section rs-whitelist-v2" style="margin-top:16px">
+              <label class="whitelist-label" for="authToolInput">Whitelist trusted tool</label>
+              <div class="whitelist-input-group">
+                <input type="text" class="whitelist-input" id="authToolInput" placeholder="e.g. nmap" autocomplete="off"/>
+                <button type="button" class="whitelist-btn" onclick="authorizeFromInput()" aria-label="Authorize tool">→</button>
+              </div>
+            </div>
+          </section>
         </div>
+
+        <div class="rs-scan-strip" id="rsScanStrip" role="status" aria-live="polite" style="margin-top:16px">
+          <div class="rs-scan-strip-inner">
+            <div class="rs-scan-strip-head">
+              <div class="rs-scan-strip-title"><span class="rs-scan-dot" id="rsScanStripDot" aria-hidden="true"></span><span id="rsScanStripLabel">Ready</span></div>
+              <button type="button" class="rs-scan-strip-toggle" id="rsScanStripToggle" aria-expanded="false">Show details</button>
+            </div>
+            <div class="rs-scan-strip-msg" id="rsScanStripMsg">Arm monitor + auto-kill for continuous elimination. Use Full Sweep or Intel Scan for deeper malware identification.</div>
+            <div class="rs-scan-strip-body" id="rsScanStripBody">
+              <div class="rs-scan-strip-summary" id="rsScanStripSummary"></div>
+              <div class="rs-scan-strip-reco" id="rsScanStripReco"></div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="rs-dash-footer" style="margin-top:22px">
+          <div class="rs-dash-footer-inner">
+            <span class="rs-dash-footer-brand">Rocky Shield v5</span>
+            <span class="rs-dash-footer-sep">·</span>
+            <span class="rs-dash-footer-co">Great Turbinez Inc</span>
+            <span class="rs-dash-footer-sep">·</span>
+            <span class="rs-dash-footer-year">2026</span>
+          </div>
+        </footer>
       </div>
-      <div class="rs-term-modal-actions">
-        <button type="button" class="rs-term-modal-btn" onclick="rsMinimizeTermModal()" aria-label="Minimize">−</button>
-        <button type="button" class="rs-term-modal-btn rs-term-modal-btn-close" onclick="rsRequestCloseTermModal()" aria-label="Close">×</button>
-      </div>
-    </div>
-    <div class="rs-term-modal-body">
-      <div id="actionOutputDash" class="term-output" style="min-height:280px"></div>
     </div>
   </div>
 </div>
@@ -148,6 +130,22 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/deck.js') }}"></script>
 <script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
-<script src="{{ url_for('static', filename='js/terminal_modal.js') }}"></script>
 <script src="{{ url_for('static', filename='js/command_center.js') }}"></script>
+<script>
+window.runIntelScan = async function(){
+  var pill = document.getElementById('rsIntelPill');
+  if (pill) pill.textContent = 'Scanning…';
+  try {
+    var r = await fetch('/api/intel/scan', { method: 'POST', credentials: 'same-origin' });
+    var j = await r.json();
+    if (pill) pill.textContent = (j.hits ? j.hits.length : 0) + ' intel hits';
+    var msg = document.getElementById('rsScanStripMsg');
+    var sum = document.getElementById('rsScanStripSummary');
+    if (msg) msg.textContent = 'Intel scan complete. YARA engine: ' + (j.yara_engine ? 'active' : 'heuristic fallback');
+    if (sum) sum.textContent = JSON.stringify(j, null, 2);
+  } catch (e) {
+    if (pill) pill.textContent = 'Intel error';
+  }
+};
+</script>
 {% endblock %}
