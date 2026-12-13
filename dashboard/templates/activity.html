@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Activity{% endblock %}
+{% block head %}
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+{% endblock %}
+{% block body %}
+<div class="page-transition-overlay" id="pageTransition" aria-hidden="true"></div>
+<header class="rs-topbar">
+  <div class="rs-topbar-inner">
+    <a href="/dashboard" class="rs-brand" aria-label="Rocky Shield home">
+      <svg viewBox="0 0 36 42" fill="none" class="rs-brand-shield" aria-hidden="true">
+        <defs><linearGradient id="topShieldGradA" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#d4af37"/><stop offset="50%" stop-color="#ffd700"/><stop offset="100%" stop-color="#8b7355"/></linearGradient></defs>
+        <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z" stroke="url(#topShieldGradA)" stroke-width="2" fill="rgba(212,175,55,0.12)" stroke-linejoin="round"/>
+        <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z" stroke="url(#topShieldGradA)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.55"/>
+        <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif" font-size="13" font-weight="900" fill="#ffffff">R</text>
+      </svg>
+      <div><div class="rs-brand-text"><span class="r">ROCKY</span> <span class="s">SHIELD</span></div><div class="rs-brand-sub">Great Turbinez Inc</div></div>
+    </a>
+    <nav class="rs-nav" aria-label="Primary">
+      <a href="/dashboard" class="rs-nav-link" data-nav>Dashboard</a>
+      <a href="/activity" class="rs-nav-link active" data-nav>Activity</a>
+      <a href="/processes" class="rs-nav-link" data-nav>Processes</a>
+      <a href="/network" class="rs-nav-link" data-nav>Network</a>
+      <a href="/quarantine" class="rs-nav-link" data-nav>Quarantine</a>
+      <a href="/rules" class="rs-nav-link" data-nav>Rules</a>
+      <a href="/schedule" class="rs-nav-link" data-nav>Schedule</a>
+      <a href="/usage" class="rs-nav-link rs-nav-help" data-nav>HELP?</a>
+    </nav>
+    <div class="rs-topbar-metrics">
+      <a href="/terminal" class="rs-term-trigger" aria-label="Open terminal console" title="Terminal console">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      </a>
+      <a href="/profile" class="rs-user-circle" aria-label="User profile and system info">
+        <span class="rs-user-circle-initial">{{ (user or 'U')[:1]|upper }}</span>
+        <span class="rs-user-circle-name">{{ user }}</span>
+      </a>
+      <a href="/logout" class="rs-logout-pill">Log out</a>
+    </div>
+  </div>
+</header>
+<script src="{{ url_for('static', filename='js/deck.js') }}"></script>
+
+<main class="deck-wrap">
+  <div class="rs-page-hero">
+    <p class="rs-page-hero-eyebrow">Timeline · engine logs</p>
+    <h1 class="rs-page-hero-title">Activity <span>& events</span></h1>
+    <p class="rs-page-hero-lead">Recent alerts and kill records from the Rocky Shield engine logs. For live streaming output, use the terminal overlay.</p>
+    <div class="rs-page-hero-meta"><span>Alerts: {{ alerts|length }}</span><span>Kills: {{ kills|length }}</span></div>
+  </div>
+
+  <div class="grid-2" style="align-items:start; gap: 2rem;">
+    <section class="panel">
+      <div class="panel-header"><span class="panel-title"><span class="accent-bar"></span>Alerts</span></div>
+      <div class="log-feed" style="max-height: 65vh;">
+        {% if alerts %}
+          {% for a in alerts %}<div class="log-entry log-warn">{{ a }}</div>{% endfor %}
+        {% else %}
+          <div class="log-entry log-ok">No alerts recorded.</div>
+        {% endif %}
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-header"><span class="panel-title"><span class="accent-bar"></span>Kills</span></div>
+      <div class="log-feed" style="max-height: 65vh;">
+        {% if kills %}
+          {% for k in kills %}<div class="log-entry log-kill">{{ k }}</div>{% endfor %}
+        {% else %}
+          <div class="log-entry log-ok">No kill records yet.</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="card" style="margin-top: 2rem;">
+    <div class="card-title">Need more detail?</div>
+    <p class="card-note">Run <code>shield logs</code> in the terminal overlay for full log files, or open the Dashboard quick actions.</p>
+    <button type="button" class="btn btn-primary" onclick="location.href='/dashboard'">Back to Dashboard</button>
+  </div>
+</main>
+{% endblock %}

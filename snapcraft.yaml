@@ -1,0 +1,131 @@
+name: rocky-shield
+base: core24
+version: '4.0'
+summary: Auto-killing security system for Linux
+description: |
+  Rocky Shield is a real-time security monitoring system that scans, detects,
+  and destroys malware, reverse shells, crypto miners, and suspicious activity.
+  Includes 8-layer scanning, auto-kill capabilities, and a modern metallic GUI dashboard.
+
+grade: stable
+confinement: strict
+
+apps:
+  shield:
+    command: bin/shield-wrapper
+    environment:
+      SHIELD_DIR: $SNAP_DATA/.rocky-shield
+      LOG_DIR: $SNAP_DATA/.rocky-shield/logs
+      BASELINE_DIR: $SNAP_DATA/.rocky-shield/baseline
+      QUARANTINE_DIR: $SNAP_DATA/.rocky-shield/quarantine
+    plugs:
+      - process-control
+      - system-observe
+      - network-observe
+      - network-bind
+      - network-status
+      - home
+      - log-observe
+      - mount-observe
+      - hardware-observe
+      - upower-observe
+
+  shield-monitor:
+    command: bin/monitor-wrapper
+    daemon: simple
+    restart-condition: always
+    environment:
+      SHIELD_DIR: $SNAP_DATA/.rocky-shield
+      LOG_DIR: $SNAP_DATA/.rocky-shield/logs
+      BASELINE_DIR: $SNAP_DATA/.rocky-shield/baseline
+      QUARANTINE_DIR: $SNAP_DATA/.rocky-shield/quarantine
+    plugs:
+      - process-control
+      - system-observe
+      - network-observe
+      - network-bind
+      - network-status
+      - home
+      - log-observe
+      - mount-observe
+      - hardware-observe
+      - upower-observe
+
+  shield-gui:
+    command: bin/gui-wrapper
+    environment:
+      ROCKY_SHIELD_SKIP_AUTH: "1"
+      PYTHONPATH: $SNAP/lib/python3.13/site-packages:$SNAP/dashboard
+      PORT: "5000"
+    plugs:
+      - desktop
+      - desktop-legacy
+      - x11
+      - wayland
+      - network-bind
+      - process-control
+      - system-observe
+      - network-observe
+      - home
+
+parts:
+  rocky-shield-core:
+    plugin: dump
+    source: .
+    organize:
+      rockyshield.sh: lib/rockyshield.sh
+      monitor.sh: lib/monitor.sh
+      boot/rockyshield-boot: lib/rockyshield-boot
+    override-build: |
+      craftctl default
+      chmod +x "$CRAFT_PART_INSTALL/lib/rockyshield.sh"
+      chmod +x "$CRAFT_PART_INSTALL/lib/monitor.sh"
+      chmod +x "$CRAFT_PART_INSTALL/lib/rockyshield-boot"
+    prime:
+      - lib/rockyshield.sh
+      - lib/monitor.sh
+      - lib/rockyshield-boot
+
+  python-deps:
+    plugin: python
+    source: .
+    python-packages:
+      - eventlet>=0.41.1
+      - flask>=3.1.3
+      - flask-session>=0.8.0
+      - flask-socketio>=5.6.1
+      - werkzeug>=3.1.8
+      - psutil>=6.1.0
+    build-environment:
+      - PATH: ${CRAFT_PART_INSTALL}/bin:${PATH}
+    organize:
+      dashboard: dashboard
+    prime:
+      - lib/python*/site-packages
+      - dashboard
+
+  wrappers:
+    plugin: dump
+    source: .
+    organize:
+      snap/shield-wrapper: bin/shield-wrapper
+      snap/monitor-wrapper: bin/monitor-wrapper
+      snap/gui-wrapper: bin/gui-wrapper
+    override-build: |
+      craftctl default
+      chmod +x "$CRAFT_PART_INSTALL/bin/shield-wrapper"
+      chmod +x "$CRAFT_PART_INSTALL/bin/monitor-wrapper"
+      chmod +x "$CRAFT_PART_INSTALL/bin/gui-wrapper"
+    prime:
+      - bin
+
+  hooks:
+    plugin: dump
+    source: snap/hooks
+    organize:
+      install: meta/hooks/install
+    override-build: |
+      craftctl default
+      chmod +x "$CRAFT_PART_INSTALL/meta/hooks/install"
+    prime:
+      - meta/hooks

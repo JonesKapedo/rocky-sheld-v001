@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Rocky Shield GUI wrapper for Snap
+
+set -e
+
+# Check if running as root
+if [ "$(id -u)" -eq 0 ]; then
+    export ROCKY_SHIELD_ADMIN=true
+fi
+
+# Setup directories
+SHIELD_DIR="${SHIELD_DIR:-$SNAP_DATA/.rocky-shield}"
+LOG_DIR="${LOG_DIR:-$SHIELD_DIR/logs}"
+BASELINE_DIR="${BASELINE_DIR:-$SHIELD_DIR/baseline}"
+QUARANTINE_DIR="${QUARANTINE_DIR:-$SHIELD_DIR/quarantine}"
+
+mkdir -p "$LOG_DIR" "$BASELINE_DIR" "$QUARANTINE_DIR"
+
+# Export environment for the script
+export SHIELD_DIR LOG_DIR BASELINE_DIR QUARANTINE_DIR
+export HOME="$SNAP_DATA"
+export IS_SNAP=true
+export ROCKY_SHIELD_SKIP_AUTH="${ROCKY_SHIELD_SKIP_AUTH:-1}"
+export PORT="${PORT:-5000}"
+export PYTHONPATH="$SNAP/lib/python3.13/site-packages:$SNAP/dashboard"
+
+# Change to dashboard directory
+cd "$SNAP/dashboard"
+
+# Run the Python GUI
+exec python3 -m app

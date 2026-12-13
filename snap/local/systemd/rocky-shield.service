@@ -1,0 +1,12 @@
+[Unit]
+Description=Rocky Shield Security Monitor
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/snap run rocky-shield.shield-monitor
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

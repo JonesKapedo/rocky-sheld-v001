@@ -14,7 +14,7 @@ esac
 IS_TERMUX=false
 [ -d "/data/data/com.termux" ] && IS_TERMUX=true
 
-SHIELD_DIR="$HOME/.rocky-shield"
+SHIELD_DIR="${SHIELD_DIR:-$HOME/.rocky-shield}"
 LOG_FILE="$SHIELD_DIR/logs/realtime.log"
 KILL_LOG="$SHIELD_DIR/logs/kills.log"
 PID_FILE="$SHIELD_DIR/monitor.pid"

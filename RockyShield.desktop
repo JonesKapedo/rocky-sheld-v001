@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Rocky Shield
+Comment=Auto-killing security system for Linux
+Exec=/home/turb1n3z/rocky-sheld-v001/rocky_shield_launcher.sh
+Icon=security-high
+Terminal=false
+Categories=Utility;Security;
+StartupNotify=true
+Actions=Admin;
+
+[Desktop Action Admin]
+Name=Run as Administrator
+Exec=pkexec env DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY /home/turb1n3z/rocky-sheld-v001/rocky_shield_launcher.sh
+Icon=security-high

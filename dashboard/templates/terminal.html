@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Terminal Console{% endblock %}
+{% block head %}
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+{% endblock %}
+{% block body %}
+<div class="page-transition-overlay" id="pageTransition" aria-hidden="true"></div>
+<header class="rs-topbar">
+  <div class="rs-topbar-inner">
+    <div class="rs-topbar-needle" aria-hidden="true"></div>
+    <a href="/dashboard" class="rs-brand" aria-label="Rocky Shield home">
+      <svg viewBox="0 0 36 42" fill="none" class="rs-brand-shield" aria-hidden="true">
+        <defs><linearGradient id="topShieldGradT" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff6b7a"/><stop offset="50%" stop-color="#e63946"/><stop offset="100%" stop-color="#0984e3"/></linearGradient></defs>
+        <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z" stroke="url(#topShieldGradT)" stroke-width="2" fill="rgba(230,57,70,0.12)" stroke-linejoin="round"/>
+        <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z" stroke="url(#topShieldGradT)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.55"/>
+        <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif" font-size="13" font-weight="900" fill="#eef0f4">R</text>
+      </svg>
+      <div><div class="rs-brand-text"><span class="r">ROCKY</span> <span class="s">SHIELD</span></div><div class="rs-brand-sub">Great Turbinez Inc</div></div>
+    </a>
+    <nav class="rs-nav" aria-label="Primary">
+      <a href="/dashboard" class="rs-nav-link" data-nav>Dashboard</a>
+      <a href="/activity" class="rs-nav-link" data-nav>Activity</a>
+      <a href="/processes" class="rs-nav-link" data-nav>Processes</a>
+      <a href="/network" class="rs-nav-link" data-nav>Network</a>
+      <a href="/quarantine" class="rs-nav-link" data-nav>Quarantine</a>
+      <a href="/rules" class="rs-nav-link" data-nav>Rules</a>
+      <a href="/schedule" class="rs-nav-link" data-nav>Schedule</a>
+      <a href="/usage" class="rs-nav-link rs-nav-help" data-nav>HELP?</a>
+    </nav>
+    <div class="rs-topbar-metrics">
+      <a href="/terminal" class="rs-term-trigger" aria-label="Terminal console" title="Terminal console">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      </a>
+      <a href="/profile" class="rs-user-circle" aria-label="User profile and system info">
+        <span class="rs-user-circle-initial">{{ (user or 'U')[:1]|upper }}</span>
+        <span class="rs-user-circle-name">{{ user }}</span>
+      </a>
+      <a href="/logout" class="rs-logout-pill">Log out</a>
+    </div>
+  </div>
+</header>
+<script src="{{ url_for('static', filename='js/deck.js') }}"></script>
+
+<main class="deck-wrap">
+  <div class="rs-page-hero">
+    <p class="rs-page-hero-eyebrow">Console · configuration</p>
+    <h1 class="rs-page-hero-title">Terminal <span>console</span></h1>
+    <p class="rs-page-hero-lead">Rocky Shield runs actions from buttons and controls across the app. This page is the dedicated console view: output streams here, and the floating terminal overlay (opened from the dashboard or quick actions) shares the same session.</p>
+  </div>
+
+  <section class="panel" style="margin-bottom:2rem;">
+    <div class="panel-header"><span class="panel-title"><span class="accent-bar"></span>Quick actions</span></div>
+    <div class="rs-action-grid">
+      <button type="button" class="rs-action-btn rs-action-primary" data-action-btn onclick="rsOpenTermModal(); setTimeout(function(){ if(typeof runCmd==='function') runCmd('shield quick'); }, 120);">Quick scan</button>
+      <button type="button" class="rs-action-btn rs-action-primary" data-action-btn onclick="rsOpenTermModal(); setTimeout(function(){ if(typeof runCmd==='function') runCmd('shield'); }, 120);">Full scan</button>
+      <button type="button" class="rs-action-btn" data-action-btn onclick="rsOpenTermModal(); setTimeout(function(){ if(typeof runCmd==='function') runCmd('shield status'); }, 120);">Status</button>
+      <button type="button" class="rs-action-btn" data-action-btn onclick="rsOpenTermModal(); setTimeout(function(){ if(typeof runCmd==='function') runCmd('shield logs'); }, 120);">Logs</button>
+    </div>
+    <p class="card-note">Tip: click <strong>Open terminal window</strong> below to pop the resizable console overlay.</p>
+    <button type="button" class="btn btn-primary" onclick="rsOpenTermModal();">Open terminal window</button>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header"><span class="panel-title"><span class="accent-bar"></span>Console preferences (notes)</span></div>
+    <div class="status-rows">
+      <div class="status-row"><span class="s-label">Behavior</span><span class="s-val" style="max-width:70%;text-align:right;">Commands are triggered by UI controls; the overlay can be minimized while jobs run.</span></div>
+      <div class="status-row"><span class="s-label">Monitor</span><span class="s-val {% if monitor %}s-green{% else %}s-yellow{% endif %}">{{ 'Running' if monitor else 'Stopped' }}</span></div>
+      <div class="status-row"><span class="s-label">Auto-kill</span><span class="s-val {% if autokill %}s-green{% else %}s-yellow{% endif %}">{{ 'Armed' if autokill else 'Off' }}</span></div>
+    </div>
+  </section>
+</main>
+
+  <div class="rs-term-modal" id="rsTermModal" aria-hidden="true" role="dialog" aria-labelledby="rsTermModalTitle">
+    <div class="rs-term-modal-backdrop" onclick="rsRequestCloseTermModal()"></div>
+    <div class="rs-term-modal-dialog rs-term-modal-dialog-multipage" id="rsTermModalDialog" role="document">
+      <div class="rs-term-modal-head" id="rsTermModalHead">
+        <div class="rs-term-modal-hero">
+          <span class="rs-term-modal-shield" aria-hidden="true">R</span>
+          <div>
+            <div class="rs-term-modal-title" id="rsTermModalTitle">Rocky Shield Console</div>
+            <div class="rs-term-modal-sub">Run actions · watch stages · review summary</div>
+          </div>
+        </div>
+        <div class="rs-term-modal-actions">
+          <button type="button" class="rs-term-modal-btn" onclick="rsMinimizeTermModal()" aria-label="Minimize">−</button>
+          <button type="button" class="rs-term-modal-btn rs-term-modal-btn-close" onclick="rsRequestCloseTermModal()" aria-label="Close">×</button>
+        </div>
+      </div>
+      <div class="rs-term-modal-body">
+        <div class="rs-term-tabs" role="tablist" aria-label="Terminal views">
+          <button type="button" class="rs-term-tab active" id="rsTermTabConsole" role="tab" onclick="if(window.rsTermModalSetPage)rsTermModalSetPage('console')">Console</button>
+          <button type="button" class="rs-term-tab" id="rsTermTabScan" role="tab" onclick="if(window.rsTermModalSetPage)rsTermModalSetPage('scan')">Scan stages</button>
+          <button type="button" class="rs-term-tab" id="rsTermTabSummary" role="tab" onclick="if(window.rsTermModalSetPage)rsTermModalSetPage('summary')">Summary</button>
+        </div>
+        <div class="rs-term-modal-toolbar">
+          <span class="rs-ops-hint">Socket: <span id="connStatus" class="disconnected">● DISCONNECTED</span> · <span id="rsTermPhaseLabel">Idle</span></span>
+          <span class="rs-ops-hint" id="rsTermExitCode" style="color:var(--rs-text-3);margin-left:auto;"></span>
+          <button type="button" class="rs-ops-clear" onclick="if(typeof clearScreen==='function')clearScreen();">Clear</button>
+        </div>
+        <div class="rs-term-page" id="rsTermPageConsole">
+          <div class="terminal-output rs-term-modal-output" id="actionOutput" aria-live="polite">
+            <div class="term-line term-system">Rocky Shield terminal window</div>
+            <div class="term-line term-muted">────────────────────────────────────────</div>
+            <div class="term-line term-ok">Ready. Trigger scans from Dashboard or this page.</div>
+          </div>
+        </div>
+        <div class="rs-term-page" id="rsTermPageScan" style="display:none;">
+          <div class="rs-term-stage-card">
+            <div class="rs-term-stage-title">Run stages</div>
+            <div class="rs-term-stage-list">
+              <div class="rs-term-stage-item" id="rsTermStep_idle"><span class="rs-term-stage-dot"></span><div><strong>Idle</strong><span>Waiting for a command.</span></div></div>
+              <div class="rs-term-stage-item" id="rsTermStep_prep"><span class="rs-term-stage-dot"></span><div><strong>Preparing</strong><span>Command sent to engine.</span></div></div>
+              <div class="rs-term-stage-item" id="rsTermStep_run"><span class="rs-term-stage-dot"></span><div><strong>Running</strong><span>Streaming output in Console tab.</span></div></div>
+              <div class="rs-term-stage-item" id="rsTermStep_done"><span class="rs-term-stage-dot"></span><div><strong>Complete</strong><span>Exit detected; open Summary tab.</span></div></div>
+            </div>
+            <p class="rs-term-stage-note">Dock this window to keep working elsewhere — you’ll get notified when it finishes.</p>
+          </div>
+        </div>
+        <div class="rs-term-page" id="rsTermPageSummary" style="display:none;">
+          <div class="rs-term-stage-card rs-term-summary-card">
+            <div class="rs-term-stage-title">Latest run summary</div>
+            <div class="rs-scan-strip-summary" id="rsScanStripSummary">No completed run yet.</div>
+            <div class="rs-scan-strip-reco" id="rsScanStripReco" style="margin-top:1rem;"></div>
+            <div class="rs-term-summary-actions">
+              <a class="rs-quick-btn" href="/activity" style="text-decoration:none;justify-content:center;"><span class="rs-quick-txt"><strong>View Activity</strong><em>Alerts & kills</em></span></a>
+              <a class="rs-quick-btn" href="/processes" style="text-decoration:none;justify-content:center;"><span class="rs-quick-txt"><strong>Processes</strong><em>Inspect / stop</em></span></a>
+              <a class="rs-quick-btn" href="/network" style="text-decoration:none;justify-content:center;"><span class="rs-quick-txt"><strong>Network</strong><em>Connections</em></span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="rs-term-modal-resize" id="rsTermResize" aria-hidden="true"></div>
+    </div>
+  </div>
+<button type="button" class="rs-term-dock" id="rsTermDockBtn" aria-label="Restore terminal" onclick="rsRestoreTermModal()" style="display:none;">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+</button>
+<script src="{{ url_for('static', filename='js/terminal_modal.js') }}"></script>
+{% endblock %}

@@ -12,6 +12,10 @@ from flask_socketio import SocketIO, emit
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SESSION_SECRET', secrets.token_hex(32))
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+if os.environ.get('ROCKY_SHIELD_HTTPS', '').strip().lower() in ('1', 'true', 'yes'):
+    app.config['SESSION_COOKIE_SECURE'] = True
 socketio = SocketIO(app, cors_allowed_origins='*', async_mode='threading')
 
 DB_PATH = os.path.join(os.path.dirname(__file__), 'shield.db')
@@ -87,8 +91,17 @@ def monitor_running():
         pass
     return False
 
+
+def is_monitor_running():
+    return monitor_running()
+
+
 def autokill_on():
     return os.path.exists(os.path.join(shield_dir(), 'autokill.enabled'))
+
+
+def is_autokill_on():
+    return autokill_on()
 
 def read_log_tail(filename, n=15):
     path = os.path.join(shield_dir(), 'logs', filename)
@@ -127,39 +140,251 @@ def kill_count():
 def get_system_metrics():
     """Get real-time system resource metrics"""
     try:
+        net = psutil.net_io_counters()
+        ts = None
+        try:
+            import datetime
+            ts = datetime.datetime.now().isoformat(timespec='seconds')
+        except Exception:
+            pass
         return {
-            'cpu_percent': psutil.cpu_percent(interval=0.5),
+            'cpu_percent': psutil.cpu_percent(interval=0.2),
             'memory_percent': psutil.virtual_memory().percent,
+            # compatibility keys used elsewhere
+            'ram_percent': psutil.virtual_memory().percent,
             'disk_percent': psutil.disk_usage('/').percent,
-            'network_sent': psutil.net_io_counters().bytes_sent,
-            'network_recv': psutil.net_io_counters().bytes_recv,
+            'network_sent': net.bytes_sent,
+            'network_recv': net.bytes_recv,
+            'network': {'in': net.bytes_recv, 'out': net.bytes_sent},
             'process_count': len(psutil.pids()),
+            'timestamp': ts,
         }
     except Exception:
         return {
             'cpu_percent': 0,
             'memory_percent': 0,
+            'ram_percent': 0,
             'disk_percent': 0,
             'network_sent': 0,
             'network_recv': 0,
+            'network': {'in': 0, 'out': 0},
             'process_count': 0,
+            'timestamp': None,
         }
 
-def get_process_list(limit=50):
-    """Get list of running processes"""
+
+def get_privilege_status():
+    """Detect if the dashboard process has elevated privileges (best effort)."""
+    try:
+        if os.name == 'nt':
+            try:
+                import ctypes
+                is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())
+            except Exception:
+                is_admin = False
+            return {
+                'elevated': is_admin,
+                'platform': 'windows',
+                'detail': 'Administrator session' if is_admin else 'Standard user — full scans/quarantine may be limited',
+            }
+        euid = getattr(os, 'geteuid', lambda: 0)()
+        elevated = euid == 0 or os.environ.get('ROCKY_SHIELD_ADMIN') == 'true'
+        return {
+            'elevated': elevated,
+            'platform': 'posix',
+            'detail': 'Running as root (full system access)' if elevated else 'Running as non-root — some checks require sudo/root',
+        }
+    except Exception:
+        return {'elevated': False, 'platform': 'unknown', 'detail': 'Could not determine privilege level'}
+
+
+def get_system_profile():
+    """Best-effort local system profile for the profile page."""
+    try:
+        import platform
+        import datetime
+        uname = platform.uname()
+        hostname = uname.node or 'unknown'
+        try:
+            os_release = ''
+            if os.path.isfile('/etc/os-release'):
+                with open('/etc/os-release', 'r', encoding='utf-8', errors='replace') as f:
+                    for line in f:
+                        if line.startswith('PRETTY_NAME='):
+                            os_release = line.split('=', 1)[1].strip().strip('"')
+                            break
+        except Exception:
+            os_release = ''
+        uptime = 'unknown'
+        try:
+            with open('/proc/uptime', 'r', encoding='utf-8', errors='replace') as f:
+                secs = float(f.read().split()[0])
+                days = int(secs // 86400)
+                hours = int((secs % 86400) // 3600)
+                mins = int((secs % 3600) // 60)
+                uptime = f'{days}d {hours}h {mins}m'
+        except Exception:
+            try:
+                boot = psutil.boot_time()
+                delta = datetime.datetime.now() - datetime.datetime.fromtimestamp(boot)
+                uptime = str(delta).split('.')[0]
+            except Exception:
+                pass
+        local_ip = '—'
+        try:
+            import socket
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(('8.8.8.8', 80))
+            local_ip = s.getsockname()[0]
+            s.close()
+        except Exception:
+            try:
+                import socket
+                local_ip = socket.gethostbyname(socket.gethostname())
+            except Exception:
+                pass
+        return {
+            'hostname': hostname,
+            'platform': platform.system(),
+            'platform_detail': f'{uname.system} {uname.release}',
+            'os_release': os_release,
+            'architecture': uname.machine or platform.machine(),
+            'processor': uname.processor or platform.processor() or 'unknown',
+            'python_version': platform.python_version(),
+            'uptime': uptime,
+            'local_ip': local_ip,
+            'route_src_ip': local_ip,
+            'home': os.path.expanduser('~'),
+            'shell': os.environ.get('SHELL', 'unknown'),
+            'lang': os.environ.get('LANG', 'unknown'),
+        }
+    except Exception:
+        return {
+            'hostname': 'unknown', 'platform': 'unknown', 'platform_detail': 'unknown',
+            'os_release': '', 'architecture': 'unknown', 'processor': 'unknown',
+            'python_version': 'unknown', 'uptime': 'unknown', 'local_ip': '—',
+            'route_src_ip': '—', 'home': os.path.expanduser('~'),
+            'shell': os.environ.get('SHELL', 'unknown'), 'lang': os.environ.get('LANG', 'unknown'),
+        }
+
+
+def get_integrity_status():
+    """Summarize Rocky Shield integrity baseline from ~/.rocky-shield/baseline."""
+    try:
+        base = shield_dir()
+        bl = os.path.join(base, 'baseline')
+        hf = os.path.join(bl, 'hashes.sha256')
+        if not os.path.isdir(bl):
+            return {
+                'baseline_dir': bl,
+                'has_baseline': False,
+                'hash_count': 0,
+                'baseline_mtime': None,
+                'baseline_age_hint': 'No baseline — run a full scan to create one.',
+            }
+        count = 0
+        if os.path.isfile(hf):
+            try:
+                with open(hf, 'r', encoding='utf-8', errors='replace') as f:
+                    for line in f:
+                        if line.strip():
+                            count += 1
+            except Exception:
+                pass
+        mtime = None
+        try:
+            mtime = os.path.getmtime(hf if os.path.isfile(hf) else bl)
+        except Exception:
+            mtime = None
+        age = None
+        if mtime:
+            import datetime
+            age = datetime.datetime.fromtimestamp(mtime).strftime('%Y-%m-%d %H:%M:%S')
+        return {
+            'baseline_dir': bl,
+            'has_baseline': os.path.isfile(hf),
+            'hash_count': count,
+            'baseline_mtime': age,
+            'baseline_age_hint': f'{count} recorded hashes' if count else 'Baseline file missing or empty.',
+        }
+    except Exception:
+        return {
+            'baseline_dir': os.path.join(shield_dir(), 'baseline'),
+            'has_baseline': False,
+            'hash_count': 0,
+            'baseline_mtime': None,
+            'baseline_age_hint': 'Unable to read baseline.',
+        }
+
+SYSTEM_PROCESS_HINTS = (
+    'systemd', 'kthreadd', 'kworker', 'irq/', 'rcu_', 'migration/', 'watchdog', 'cpuhp',
+    'dbus-daemon', 'polkitd', 'networkmanager', 'wpa_supplicant', 'udisksd', 'upowerd',
+    'accounts-daemon', 'gdm', 'gdm-x-session', 'xorg', 'xwayland', 'pipewire', 'wireplumber',
+    'pulseaudio', 'rtkit-daemon', 'avahi-daemon', 'bluetoothd', 'cupsd', 'colord', 'snapd',
+    'containerd', 'dockerd', 'cron', 'sshd', 'systemd-journald', 'systemd-udevd',
+    'systemd-logind', 'systemd-resolved', 'systemd-timesyncd', 'login', 'agetty',
+)
+
+
+def _classify_process(name: str, pid: int) -> tuple[str, str]:
+    if pid <= 2:
+        return 'system', 'core_system'
+    n = (name or '').lower()
+    for h in SYSTEM_PROCESS_HINTS:
+        if n == h or n.startswith(h.rstrip('_/')):
+            return 'system', 'system_service'
+    if n.startswith('k') and ('worker' in n or n == 'kthreadd'):
+        return 'system', 'kernel'
+    return 'user', 'user_app'
+
+
+def _threat_category(cpu: float, mem: float, name: str) -> tuple[str, str]:
+    n = (name or '').lower()
+    suspicious_tokens = (
+        'xmrig', 'cryptominer', 'miner', 'nc ', 'netcat', 'ncat', 'socat',
+        'reverse', 'meterpreter', 'cobalt', 'beacon'
+    )
+    if any(t in n for t in suspicious_tokens):
+        if cpu >= 30 or mem >= 20:
+            return 'critical', 'known_suspicious_name_plus_activity'
+        return 'high', 'known_suspicious_name'
+    if cpu >= 85 or mem >= 85:
+        return 'critical', 'extreme_resource_usage'
+    if cpu >= 50 or mem >= 60:
+        return 'high', 'elevated_resource_usage'
+    if cpu >= 20 or mem >= 30:
+        return 'watch', 'moderate_resource_usage'
+    return 'normal', 'baseline'
+
+
+def get_process_list(limit=80):
+    """Get list of running processes with classification and threat hints."""
     try:
         processes = []
-        for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent']):
+        for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent', 'username']):
             try:
+                info = proc.info
+                name = info.get('name') or ''
+                pid = int(info.get('pid') or 0)
+                cpu = float(info.get('cpu_percent') or 0)
+                mem = float(info.get('memory_percent') or 0)
+                kind, kind_detail = _classify_process(name, pid)
+                threat_level, threat_reason = _threat_category(cpu, mem, name)
                 processes.append({
-                    'pid': proc.info['pid'],
-                    'name': proc.info['name'],
-                    'cpu': proc.info['cpu_percent'] or 0,
-                    'memory': proc.info['memory_percent'] or 0,
+                    'pid': pid,
+                    'name': name,
+                    'cpu': cpu,
+                    'memory': mem,
+                    'username': info.get('username') or '',
+                    'category': kind,
+                    'category_detail': kind_detail,
+                    'threat_level': threat_level,
+                    'threat_reason': threat_reason,
                 })
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 continue
-        return sorted(processes, key=lambda x: x['cpu'], reverse=True)[:limit]
+        processes.sort(key=lambda x: (x['threat_level'] == 'critical', x['threat_level'] == 'high', x['cpu']), reverse=True)
+        return processes[:limit]
     except Exception:
         return []
 
@@ -211,16 +436,41 @@ def is_offline():
 # ─────────────────────────────────────────
 # Routes
 # ─────────────────────────────────────────
+def _skip_auth():
+    v = os.environ.get('ROCKY_SHIELD_SKIP_AUTH', '').strip().lower()
+    return v in ('1', 'true', 'yes', 'on')
+
 @app.route('/')
 def index():
+    if _skip_auth() and is_setup_complete():
+        conn = get_db()
+        row = conn.execute('SELECT username FROM users ORDER BY id ASC LIMIT 1').fetchone()
+        conn.close()
+        if row:
+            session['user'] = row['username']
+            return redirect(url_for('dashboard'))
     return redirect(url_for('splash'))
 
 @app.route('/splash')
 def splash():
+    if _skip_auth() and is_setup_complete():
+        conn = get_db()
+        row = conn.execute('SELECT username FROM users ORDER BY id ASC LIMIT 1').fetchone()
+        conn.close()
+        if row:
+            session['user'] = row['username']
+            return redirect(url_for('dashboard'))
     return render_template('splash.html')
 
 @app.route('/entry')
 def entry():
+    if _skip_auth() and is_setup_complete():
+        conn = get_db()
+        row = conn.execute('SELECT username FROM users ORDER BY id ASC LIMIT 1').fetchone()
+        conn.close()
+        if row:
+            session['user'] = row['username']
+            return redirect(url_for('dashboard'))
     if not is_setup_complete():
         return redirect(url_for('setup'))
     if 'user' in session:
@@ -255,6 +505,7 @@ def setup():
                 conn.commit()
                 conn.close()
                 session['user'] = username
+                session['csrf_token'] = secrets.token_urlsafe(32)
                 return redirect(url_for('dashboard'))
             except sqlite3.IntegrityError:
                 error = 'Username already taken.'
@@ -334,20 +585,24 @@ def login():
         password = request.form.get('password', '')
         if check_credentials(username, password):
             session['user'] = username
+            session['csrf_token'] = secrets.token_urlsafe(32)
             return redirect(url_for('dashboard'))
         error = 'Wrong username or password.'
     return render_template('login.html', error=error)
 
 @app.route('/logout')
 def logout():
-    session.pop('user', None)
+    session.clear()
     return redirect(url_for('login'))
 
 @app.route('/dashboard')
 def dashboard():
     if 'user' not in session:
         return redirect(url_for('login'))
+    priv = get_privilege_status()
+    integ = get_integrity_status()
     return render_template('dashboard.html',
+        page='dashboard',
         user=session['user'],
         monitor=monitor_running(),
         autokill=autokill_on(),
@@ -357,53 +612,174 @@ def dashboard():
         kill_count=kill_count(),
         offline=is_offline(),
         health_score=calculate_health_score(),
+        priv=priv,
+        integrity=integ,
     )
 
 @app.route('/usage')
 def usage():
     if 'user' not in session:
         return redirect(url_for('login'))
-    return render_template('usage.html', user=session['user'])
+    try:
+        monitor = is_monitor_running()
+    except Exception:
+        monitor = False
+    try:
+        autokill = is_autokill_on()
+    except Exception:
+        autokill = False
+    try:
+        priv = get_privilege_status()
+    except Exception:
+        priv = {'elevated': False}
+    return render_template(
+        'usage.html',
+        page='usage',
+        user=session['user'],
+        monitor=monitor,
+        autokill=autokill,
+        priv=priv,
+    )
 
 @app.route('/processes')
 def processes():
     if 'user' not in session:
         return redirect(url_for('login'))
-    return render_template('processes.html', user=session['user'])
+    return render_template('processes.html', page='processes', user=session['user'])
 
 @app.route('/quarantine')
 def quarantine():
     if 'user' not in session:
         return redirect(url_for('login'))
-    return render_template('quarantine.html', user=session['user'])
+    return render_template('quarantine.html', page='quarantine', user=session['user'])
 
 @app.route('/schedule')
 def schedule():
     if 'user' not in session:
         return redirect(url_for('login'))
-    return render_template('schedule.html', user=session['user'])
+    return render_template('schedule.html', page='schedule', user=session['user'])
 
 @app.route('/rules')
 def rules():
     if 'user' not in session:
         return redirect(url_for('login'))
-    return render_template('rules.html', user=session['user'])
+    return render_template('rules.html', page='rules', user=session['user'])
+
+@app.route('/activity')
+def activity():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    alerts = read_log_tail('alerts.log', 80)
+    kills = read_log_tail('kills.log', 80)
+    return render_template('activity.html', page='activity', user=session['user'], alerts=alerts, kills=kills)
 
 @app.route('/network')
 def network():
     if 'user' not in session:
         return redirect(url_for('login'))
-    return render_template('network.html', user=session['user'])
+    return render_template('network.html', page='network', user=session['user'])
+
+@app.route('/profile')
+def profile_page():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template('profile.html',
+        page='profile',
+        user=session['user'],
+        sysinfo=get_system_profile(),
+        priv=get_privilege_status(),
+    )
+
+@app.route('/terminal')
+def terminal_page():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template('terminal.html',
+        page='terminal',
+        user=session['user'],
+        monitor=is_monitor_running(),
+        autokill=is_autokill_on(),
+    )
 
 # ─────────────────────────────────────────
 # NEW: API Endpoints (v4.0)
 # ─────────────────────────────────────────
 @app.route('/api/metrics')
 def api_metrics():
-    """Get system metrics as JSON"""
     if 'user' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
+    if not session.get('csrf_token'):
+        session['csrf_token'] = secrets.token_urlsafe(32)
     return jsonify(get_system_metrics())
+
+@app.route('/api/telemetry')
+def api_telemetry():
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    m = get_system_metrics()
+    return jsonify({
+        'cpu': m.get('cpu_percent', 0),
+        'memory': m.get('ram_percent', 0),
+        'disk': m.get('disk_percent', 0),
+        'network': m.get('network', {'in': 0, 'out': 0}),
+        'timestamp': m.get('timestamp'),
+    })
+
+
+@app.route('/api/network_stats')
+def api_network_stats():
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    try:
+        net = psutil.net_io_counters()
+        conns = []
+        try:
+            for c in psutil.net_connections(kind='inet'):
+                try:
+                    laddr = f'{getattr(c.laddr, "ip", "")}:{getattr(c.laddr, "port", "")}' if c.laddr else ''
+                    raddr = f'{getattr(c.raddr, "ip", "")}:{getattr(c.raddr, "port", "")}' if c.raddr else ''
+                    conns.append({
+                        'status': str(c.status or ''),
+                        'laddr': laddr,
+                        'raddr': raddr,
+                        'pid': c.pid,
+                    })
+                except Exception:
+                    continue
+        except psutil.AccessDenied:
+            conns = []
+        except Exception:
+            conns = []
+        suspicious_ports = {4444, 1337, 31337, 5555, 6666, 7777, 8888, 9999}
+        listening = 0
+        established = 0
+        susp = set()
+        for c in conns:
+            st = (c.get('status') or '').upper()
+            if st == 'LISTEN':
+                listening += 1
+            if st == 'ESTABLISHED':
+                established += 1
+            for addr in (c.get('laddr') or '', c.get('raddr') or ''):
+                if ':' in addr:
+                    try:
+                        port = int(addr.rsplit(':', 1)[-1])
+                        if port in suspicious_ports:
+                            susp.add(port)
+                    except Exception:
+                        pass
+        return jsonify({
+            'ok': True,
+            'bytes_sent': net.bytes_sent,
+            'bytes_recv': net.bytes_recv,
+            'active_connections': len(conns),
+            'listening_ports': listening,
+            'established': established,
+            'suspicious_ports': sorted(list(susp)),
+            'connections_sample': conns[:80],
+        })
+    except Exception as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
 
 @app.route('/api/processes')
 def api_processes():
@@ -411,6 +787,80 @@ def api_processes():
     if 'user' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
     return jsonify({'processes': get_process_list()})
+
+
+@app.route('/api/process/<int:pid>')
+def api_process_detail(pid):
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    try:
+        p = psutil.Process(pid)
+        with p.oneshot():
+            try:
+                cmdline = ' '.join(p.cmdline()) if p.cmdline() else '(not available)'
+            except Exception:
+                cmdline = '(not available)'
+            try:
+                exe = p.exe()
+            except Exception:
+                exe = '(not available)'
+            try:
+                cwd = p.cwd()
+            except Exception:
+                cwd = '(not available)'
+            try:
+                ppid = p.ppid()
+            except Exception:
+                ppid = None
+            try:
+                create_time = p.create_time()
+                import datetime
+                started = datetime.datetime.fromtimestamp(create_time).strftime('%Y-%m-%d %H:%M:%S')
+            except Exception:
+                started = '(unknown)'
+            try:
+                num_threads = p.num_threads()
+            except Exception:
+                num_threads = None
+            try:
+                conns = len(p.connections(kind='inet'))
+            except Exception:
+                conns = None
+        name = p.name() if hasattr(p, 'name') else str(pid)
+        cpu = 0.0
+        mem = 0.0
+        try:
+            cpu = float(p.cpu_percent(interval=0))
+            mem = float(p.memory_percent())
+        except Exception:
+            pass
+        kind, kind_detail = _classify_process(name, pid)
+        threat_level, threat_reason = _threat_category(cpu, mem, name)
+        return jsonify({
+            'ok': True,
+            'pid': pid,
+            'name': name,
+            'username': None,
+            'ppid': ppid,
+            'exe': exe,
+            'cmdline': cmdline,
+            'cwd': cwd,
+            'started': started,
+            'num_threads': num_threads,
+            'inet_connections': conns,
+            'cpu_percent': cpu,
+            'memory_percent': round(mem, 2),
+            'category': kind,
+            'category_detail': kind_detail,
+            'threat_level': threat_level,
+            'threat_reason': threat_reason,
+        })
+    except psutil.NoSuchProcess:
+        return jsonify({'ok': False, 'error': 'Process no longer exists.'}), 404
+    except psutil.AccessDenied:
+        return jsonify({'ok': False, 'error': 'Access denied reading this process (try running Rocky Shield with elevated privileges).'}), 403
+    except Exception as e:
+        return jsonify({'ok': False, 'error': str(e)}), 500
 
 @app.route('/api/health')
 def api_health():
@@ -426,17 +876,74 @@ def api_offline():
         return jsonify({'error': 'Unauthorized'}), 401
     return jsonify({'offline': is_offline()})
 
+def _require_csrf():
+    token = (request.headers.get('X-CSRF-Token') or '').strip()
+    sess = (session.get('csrf_token') or '').strip()
+    if not token or not sess or not secrets.compare_digest(token, sess):
+        return jsonify({'error': 'Invalid or missing CSRF token'}), 403
+    return None
+
+
 @app.route('/api/kill_process/<int:pid>', methods=['POST'])
 def api_kill_process(pid):
-    """Kill a process by PID"""
+    """Kill a process by PID (guarded)"""
     if 'user' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
+    bad = _require_csrf()
+    if bad:
+        return bad
+    if pid <= 1:
+        return jsonify({'success': False, 'error': 'Refusing to signal PID <= 1.'}), 400
+    if pid == os.getpid():
+        return jsonify({'success': False, 'error': 'Refusing to kill the dashboard process.'}), 400
     try:
         import signal
         os.kill(pid, signal.SIGTERM)
-        return jsonify({'success': True, 'message': f'Process {pid} terminated'})
+        return jsonify({'success': True, 'message': f'Sent SIGTERM to PID {pid}'})
+    except ProcessLookupError:
+        return jsonify({'success': False, 'error': 'Process not found.'}), 404
+    except PermissionError:
+        return jsonify({'success': False, 'error': 'Permission denied (try running with elevated privileges).'}), 403
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 400
+
+@app.route('/api/admin/elevate', methods=['POST'])
+def api_admin_elevate():
+    """Request admin privilege elevation"""
+    if 'user' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+    bad = _require_csrf()
+    if bad:
+        return bad
+    is_snap = os.path.exists('/etc/snap-release') or os.environ.get('SNAP') is not None
+    try:
+        is_root = os.geteuid() == 0
+    except Exception:
+        is_root = False
+    is_admin_env = os.environ.get('ROCKY_SHIELD_ADMIN') == 'true'
+    if is_root or is_admin_env:
+        return jsonify({'success': True, 'message': 'Already running with elevated privileges', 'reload': True})
+    if is_snap:
+        return jsonify({
+            'success': False,
+            'error': 'For Snap installations, restart the application with sudo: sudo rocky-shield.shield-gui',
+            'needs_sudo': True
+        })
+    try:
+        import shutil
+        if shutil.which('pkexec'):
+            return jsonify({
+                'success': False,
+                'error': 'Restart the application with elevated privileges using pkexec or sudo',
+                'instruction': 'Run: pkexec python3 rocky_shield_desktop.py OR sudo python3 rocky_shield_desktop.py'
+            })
+        return jsonify({
+            'success': False,
+            'error': 'Restart the application with sudo',
+            'instruction': 'Run: sudo python3 rocky_shield_desktop.py'
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 # ─────────────────────────────────────────
 # WebSocket — command execution
@@ -459,13 +966,17 @@ def handle_command(data):
 
     sid = request.sid
     raw = data.get('command', '').strip()
-    if not raw:
+    if not raw or len(raw) > 2000:
+        socketio.emit('output', {'text': '[ERR] Invalid command.', 'type': 'error'}, to=sid)
+        return
+
+    if re.search(r'[;&|`$<>]', raw):
+        socketio.emit('output', {'text': '[ERR] Shell metacharacters are not allowed.', 'type': 'error'}, to=sid)
         return
 
     parts = raw.split()
     base = parts[0].lower()
 
-    # Special shell builtins
     if base in ('clear', 'cls'):
         emit('output', {'text': '__CLEAR__', 'type': 'system'})
         return
@@ -479,13 +990,18 @@ def handle_command(data):
             to=sid)
         return
 
-    # Validate subcommand
     args = parts[1:] if parts[0].lower() == 'shield' else parts[1:]
     sub = args[0].lower() if args else ''
     if sub not in ALLOWED_CMDS:
         socketio.emit('output',
             {'text': f'[ERR] Unknown subcommand "{sub}". Type shield help.', 'type': 'error'},
             to=sid)
+        return
+    if sub == 'autokill' and len(args) > 1 and args[1].lower() not in ('on', 'off', 'status'):
+        socketio.emit('output', {'text': '[ERR] Usage: shield autokill [on|off|status]', 'type': 'error'}, to=sid)
+        return
+    if sub in ('restore', 'revoke') and len(args) < 2:
+        socketio.emit('output', {'text': f'[ERR] Usage: shield {sub} <name-or-id>', 'type': 'error'}, to=sid)
         return
 
     cmd_display = 'shield ' + ' '.join(args) if args else 'shield'

@@ -1,0 +1,6 @@
+#!/bin/bash
+# Rocky Shield install hook - sets up data directory
+
+SHIELD_DIR="$SNAP_DATA/.rocky-shield"
+mkdir -p "$SHIELD_DIR"/{logs,baseline,quarantine}
+touch "$SHIELD_DIR/authorized.list"

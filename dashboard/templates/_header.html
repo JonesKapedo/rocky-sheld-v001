@@ -1,0 +1,144 @@
+{# Shared header component - include with {% include '_header.html' %} #}
+<header class="rs-topbar">
+  <div class="rs-topbar-inner">
+    <button type="button" class="rs-brand rs-brand-power {% if monitor %}rs-power-on{% else %}rs-power-off{% endif %} {% if priv and priv.elevated %}rs-shield-admin{% endif %}" id="rsShieldPowerBtn" aria-label="Toggle monitor (power)" title="{% if monitor %}Shield on — click to stop monitor{% else %}Shield off — click to start monitor{% endif %}">
+      <span class="rs-shield-power-ring" aria-hidden="true"></span>
+      <svg viewBox="0 0 36 42" fill="none" class="rs-brand-shield rs-brand-shield-power" aria-hidden="true">
+        <defs>
+          <linearGradient id="topShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#f5e6a3"/>
+            <stop offset="45%" stop-color="#d4af37"/>
+            <stop offset="100%" stop-color="#8a6d2e"/>
+          </linearGradient>
+          <linearGradient id="topShieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="rgba(212,175,55,0.35)"/>
+            <stop offset="100%" stop-color="rgba(212,175,55,0.06)"/>
+          </linearGradient>
+        </defs>
+        <path class="rs-shield-outer" d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z" stroke="url(#topShieldGrad)" stroke-width="2.2" fill="url(#topShieldFill)" stroke-linejoin="round"/>
+        <path class="rs-shield-inner" d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z" stroke="url(#topShieldGrad)" stroke-width="1.2" fill="none" stroke-linejoin="round" opacity="0.85"/>
+        <path class="rs-shield-power-glyph" d="M18 12.5v8" stroke="url(#topShieldGrad)" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="rs-shield-power-arc" d="M12.8 15.2a6.5 6.5 0 1 0 10.4 0" stroke="url(#topShieldGrad)" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      </svg>
+      <div class="rs-brand-word">
+        <div class="rs-brand-text"><span class="r">ROCKY</span> <span class="s">SHIELD</span></div>
+        <div class="rs-brand-sub">Great Turbinez Inc</div>
+      </div>
+    </button>
+    <nav class="rs-nav" aria-label="Primary">
+      <a href="/dashboard" class="rs-nav-link {% if page == 'dashboard' %}active{% endif %}" data-nav>Dashboard</a>
+      <a href="/processes" class="rs-nav-link {% if page == 'processes' %}active{% endif %}" data-nav>Processes</a>
+      <a href="/network" class="rs-nav-link {% if page == 'network' %}active{% endif %}" data-nav>Network</a>
+      <a href="/quarantine" class="rs-nav-link {% if page == 'quarantine' %}active{% endif %}" data-nav>Quarantine</a>
+      <a href="/rules" class="rs-nav-link {% if page == 'rules' %}active{% endif %}" data-nav>Rules</a>
+      <a href="/activity" class="rs-nav-link {% if page == 'activity' %}active{% endif %}" data-nav>Activity</a>
+      <a href="/usage" class="rs-nav-link rs-nav-help {% if page == 'usage' %}active{% endif %}" data-nav>HELP?</a>
+    </nav>
+    <div class="rs-topbar-metrics rs-topbar-end">
+      <a href="/terminal" class="rs-term-trigger" aria-label="Open terminal console" title="Terminal console">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      </a>
+      <div class="rs-user-menu-wrap">
+        <button type="button" class="rs-user-chip" id="rsUserMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="rsUserMenuPanel">
+          <span class="rs-user-chip-initial">{{ (user or 'U')[:1]|upper }}</span>
+          <span class="rs-user-chip-name">{{ user }}</span>
+          <span class="rs-user-chip-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="rs-user-menu-panel" id="rsUserMenuPanel" role="menu" aria-hidden="true">
+          <div class="rs-user-menu-head">
+            <span class="rs-user-menu-label">Signed in</span>
+            <span class="rs-user-menu-name">{{ user }}</span>
+          </div>
+          <div class="rs-user-menu-status">
+            <div class="rs-user-menu-stat">
+              <span class="rs-user-menu-stat-k">Monitor</span>
+              <span class="rs-user-menu-stat-v {% if monitor %}is-on{% else %}is-off{% endif %}" id="rsMenuMonText">{{ 'Running' if monitor else 'Stopped' }}</span>
+            </div>
+            <div class="rs-user-menu-stat">
+              <span class="rs-user-menu-stat-k">Auto-kill</span>
+              <span class="rs-user-menu-stat-v {% if autokill %}is-on{% else %}is-off{% endif %}" id="rsMenuAkText">{{ 'Armed' if autokill else 'Off' }}</span>
+            </div>
+            <div class="rs-user-menu-stat">
+              <span class="rs-user-menu-stat-k">Privileges</span>
+              <span class="rs-user-menu-stat-v {% if priv and priv.elevated %}is-on{% else %}is-warn{% endif %}" id="rsMenuPrivText">{{ 'Administrator' if priv and priv.elevated else 'Standard' }}</span>
+            </div>
+          </div>
+          <div class="rs-user-menu-actions">
+            <button type="button" class="rs-user-menu-item" role="menuitem" onclick="rsHeaderToggleMonitor()">
+              <span class="rs-user-menu-item-ico" aria-hidden="true">◉</span>
+              <span>Toggle monitor (run / stop)</span>
+            </button>
+            <button type="button" class="rs-user-menu-item" role="menuitem" onclick="rsHeaderToggleAutokill()">
+              <span class="rs-user-menu-item-ico" aria-hidden="true">✕</span>
+              <span id="rsMenuAkActionLabel">{% if autokill %}Disable auto-kill{% else %}Enable auto-kill{% endif %}</span>
+            </button>
+            <button type="button" class="rs-user-menu-item" role="menuitem" onclick="rsHeaderRunBackground()">
+              <span class="rs-user-menu-item-ico" aria-hidden="true">⏻</span>
+              <span>Run monitor in background</span>
+            </button>
+            <button type="button" class="rs-user-menu-item" role="menuitem" onclick="rsHeaderAdmin()">
+              <span class="rs-user-menu-item-ico" aria-hidden="true">⬡</span>
+              <span id="rsMenuAdminLabel">{% if priv and priv.elevated %}Admin active{% else %}Request admin privileges{% endif %}</span>
+            </button>
+            <a class="rs-user-menu-item" role="menuitem" href="/profile">
+              <span class="rs-user-menu-item-ico" aria-hidden="true">⌂</span>
+              <span>Profile &amp; system details</span>
+            </a>
+          </div>
+          <div class="rs-user-menu-foot">
+            <a href="/logout" class="rs-user-menu-logout">Log out</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+<script>
+(function(){
+  function bindMenu(){
+    var btn = document.getElementById('rsUserMenuBtn');
+    var panel = document.getElementById('rsUserMenuPanel');
+    if (!btn || !panel) return;
+    btn.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      var open = panel.classList.toggle('is-open');
+      panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', function(){
+      panel.classList.remove('is-open');
+      panel.setAttribute('aria-hidden', 'true');
+      btn.setAttribute('aria-expanded', 'false');
+    });
+    panel.addEventListener('click', function(e){ e.stopPropagation(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindMenu);
+  else bindMenu();
+})();
+window.rsHeaderToggleMonitor = function(){
+  if (typeof runCmd === 'function') runCmd('shield start'); else window.location.href = '/dashboard';
+};
+window.rsHeaderToggleAutokill = function(){
+  var armed = document.getElementById('rsMenuAkText') && document.getElementById('rsMenuAkText').textContent.trim() === 'Armed';
+  if (typeof runCmd === 'function') runCmd(armed ? 'shield autokill off' : 'shield autokill on');
+};
+window.rsHeaderRunBackground = function(){
+  if (typeof runCmd === 'function') runCmd('shield start');
+  else window.location.href = '/dashboard';
+};
+window.rsHeaderAdmin = function(){
+  if (typeof window.requestAdminPrivileges === 'function') window.requestAdminPrivileges();
+};
+(function(){
+  var pwr = document.getElementById('rsShieldPowerBtn');
+  if (pwr) {
+    pwr.addEventListener('click', function(){
+      pwr.classList.add('rs-shield-powering');
+      setTimeout(function(){ pwr.classList.remove('rs-shield-powering'); }, 900);
+      if (typeof window.toggleMonitor === 'function') window.toggleMonitor();
+      else if (typeof runCmd === 'function') runCmd('shield start');
+    });
+  }
+})();
+</script>

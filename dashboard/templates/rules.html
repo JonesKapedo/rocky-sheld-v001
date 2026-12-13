@@ -1,89 +1,85 @@
 {% extends "base.html" %}
 {% block title %}Rocky Shield — Rule Editor{% endblock %}
 {% block head %}
-<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 {% endblock %}
 
 {% block body %}
-<!-- Navigation -->
-<nav class="navbar">
-  <div class="nav-brand">
-    <svg viewBox="0 0 36 42" fill="none" class="nav-shield metallic-shield">
-      <defs>
-        <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" style="stop-color:#e63946;stop-opacity:1" />
-          <stop offset="50%" style="stop-color:#0984e3;stop-opacity:1" />
-          <stop offset="100%" style="stop-color:#1a1a1a;stop-opacity:1" />
-        </linearGradient>
-      </defs>
-      <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z"
-            stroke="url(#shieldGrad)" stroke-width="2" fill="rgba(230,57,70,0.1)" stroke-linejoin="round"/>
-      <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z"
-            stroke="url(#shieldGrad)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.5"/>
-      <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif"
-            font-size="14" font-weight="900" fill="url(#shieldGrad)">R</text>
-    </svg>
-    <span class="nav-name"><span class="nav-rocky">ROCKY</span> <span class="nav-sh">SHIELD</span></span>
+<div class="page-transition-overlay" id="pageTransition" aria-hidden="true"></div>
+<header class="rs-topbar">
+  <div class="rs-topbar-inner">
+    <a href="/dashboard" class="rs-brand" aria-label="Rocky Shield home">
+      <svg viewBox="0 0 36 42" fill="none" class="rs-brand-shield" aria-hidden="true">
+        <defs><linearGradient id="topShieldGradR" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff6b7a"/><stop offset="50%" stop-color="#e63946"/><stop offset="100%" stop-color="#0984e3"/></linearGradient></defs>
+        <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z" stroke="url(#topShieldGradR)" stroke-width="2" fill="rgba(230,57,70,0.12)" stroke-linejoin="round"/>
+        <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z" stroke="url(#topShieldGradR)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.55"/>
+        <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif" font-size="13" font-weight="900" fill="#eef0f4">R</text>
+      </svg>
+      <div><div class="rs-brand-text"><span class="r">ROCKY</span> <span class="s">SHIELD</span></div><div class="rs-brand-sub">Great Turbinez Inc</div></div>
+    </a>
+    <nav class="rs-nav" aria-label="Primary">
+      <a href="/dashboard" class="rs-nav-link" data-nav>Dashboard</a>
+      <a href="/activity" class="rs-nav-link" data-nav>Activity</a>
+      <a href="/processes" class="rs-nav-link" data-nav>Processes</a>
+      <a href="/network" class="rs-nav-link" data-nav>Network</a>
+      <a href="/quarantine" class="rs-nav-link" data-nav>Quarantine</a>
+      <a href="/rules" class="rs-nav-link active" data-nav>Rules</a>
+      <a href="/schedule" class="rs-nav-link" data-nav>Schedule</a>
+      <a href="/usage" class="rs-nav-link rs-nav-help" data-nav>HELP?</a>
+    </nav>
+    <div class="rs-topbar-metrics">
+      <a href="/terminal" class="rs-term-trigger" aria-label="Open terminal console" title="Terminal console">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      </a>
+      <a href="/profile" class="rs-user-circle" aria-label="User profile and system info">
+        <span class="rs-user-circle-initial">{{ (user or 'U')[:1]|upper }}</span>
+        <span class="rs-user-circle-name">{{ user }}</span>
+      </a>
+      <a href="/logout" class="rs-logout-pill">Log out</a>
+    </div>
   </div>
-  <div class="nav-links">
-    <a href="/dashboard" class="nav-link">Dashboard</a>
-    <a href="/usage" class="nav-link">Commands</a>
-    <a href="/processes" class="nav-link">Processes</a>
-    <a href="/network" class="nav-link">Network</a>
-    <a href="/quarantine" class="nav-link">Quarantine</a>
-    <a href="/schedule" class="nav-link">Schedule</a>
-    <a href="/rules" class="nav-link active">Rules</a>
-  </div>
-  <div class="nav-right">
-    <span class="nav-user">{{ user }}</span>
-    <a href="/logout" class="nav-logout">Logout</a>
-  </div>
-</nav>
+</header>
+<script src="{{ url_for('static', filename='js/deck.js') }}"></script>
 
-<!-- Main content -->
-<main style="padding: 24px; max-width: 1400px; margin: 0 auto;">
-  <div class="card" style="margin-bottom: 24px;">
-    <div class="card-title">Custom Detection Rules</div>
-    <p class="card-note">Add custom patterns for detection. These rules will be checked during scans.</p>
-    
-    <div style="display: flex; gap: 12px; margin: 16px 0;">
-      <input type="text" id="ruleName" class="form-input" placeholder="Rule name (e.g., custom_malware)" style="flex: 1;">
-      <input type="text" id="rulePattern" class="form-input" placeholder="Pattern (regex)" style="flex: 2;">
-      <button class="btn btn-primary" onclick="addRule()">+ Add Rule</button>
+<main class="deck-wrap">
+  <div class="rs-page-hero">
+    <p class="rs-page-hero-eyebrow">Policy · detection</p>
+    <h1 class="rs-page-hero-title">Rules <span>&amp; allowlists</span></h1>
+    <p class="rs-page-hero-lead">Add custom detection patterns and manage whitelisted tool names. Changes here are illustrative until connected to the engine’s rule files; use the Dashboard to run <code style="font-size:0.9em;">shield authorize</code> for immediate effect.</p>
+    <div class="rs-page-hero-meta"><span>Engine integration pending</span><span>Authorize from Dashboard for now</span></div>
+  </div>
+
+  <div class="card" style="margin-bottom: 2rem;">
+    <div class="card-title">Custom detection rules</div>
+    <p class="card-note">Define patterns the scanner should flag (conceptual UI). Persisting rules requires backend support.</p>
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; margin: 1.25rem 0; align-items: stretch;">
+      <input type="text" id="ruleName" class="form-input" placeholder="Rule name (e.g. custom_malware)" style="flex: 1; min-width: 200px;">
+      <input type="text" id="rulePattern" class="form-input" placeholder="Pattern (regex)" style="flex: 2; min-width: 240px;">
+      <button class="btn btn-primary" type="button" onclick="addRule()">Add rule</button>
     </div>
-    
     <div class="process-list" id="rulesList" style="max-height: 400px;">
-      <div class="log-entry log-info">Loading rules...</div>
+      <div class="log-entry log-info">No custom rules loaded in this preview.</div>
     </div>
   </div>
-  
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
+
+  <div class="grid-2">
     <div class="card">
-      <div class="card-title">Whitelisted Tools</div>
+      <div class="card-title">Whitelisted tools</div>
       <div class="log-feed" id="whitelistList">
-        <div class="log-entry log-info">Loading whitelist...</div>
+        <div class="log-entry log-info">Use “Authorize” on the Dashboard or run <code>shield authorize &lt;name&gt;</code>.</div>
       </div>
       <div style="margin-top: 12px;">
-        <input type="text" id="whitelistInput" class="form-input" placeholder="Tool name (e.g., nmap)">
-        <button class="btn btn-secondary btn-full" style="margin-top: 8px;" onclick="addToWhitelist()">Add to Whitelist</button>
+        <label class="rs-field-label" for="whitelistInput">Tool name</label>
+        <input type="text" id="whitelistInput" class="form-input" placeholder="e.g. nmap">
+        <button class="btn btn-secondary btn-full" type="button" style="margin-top: 8px;" onclick="addToWhitelist()">Add to whitelist (opens Dashboard)</button>
       </div>
     </div>
-    
     <div class="card">
-      <div class="card-title">Rule Statistics</div>
+      <div class="card-title">Rule statistics</div>
       <div class="status-rows">
-        <div class="status-row">
-          <span class="s-label">Custom Rules</span>
-          <span class="s-val" id="customRulesCount">0</span>
-        </div>
-        <div class="status-row">
-          <span class="s-label">Whitelisted</span>
-          <span class="s-val s-green" id="whitelistCount">0</span>
-        </div>
-        <div class="status-row">
-          <span class="s-label">Default Rules</span>
-          <span class="s-val s-blue">50+</span>
-        </div>
+        <div class="status-row"><span class="s-label">Custom rules</span><span class="s-val" id="customRulesCount">0</span></div>
+        <div class="status-row"><span class="s-label">Whitelisted</span><span class="s-val s-green" id="whitelistCount">—</span></div>
+        <div class="status-row"><span class="s-label">Default rules</span><span class="s-val s-blue">Built-in</span></div>
       </div>
     </div>
   </div>
@@ -113,13 +109,20 @@ function addToWhitelist() {
 }
 
 function runCmd(cmd) {
-  window.location.href = '/dashboard';
-  setTimeout(() => {
-    if (window.runCmd) window.runCmd(cmd);
-  }, 100);
+  if (typeof window.runCmd === 'function') {
+    try { window.runCmd(cmd); return; } catch (e) {}
+  }
+  if (typeof submitCommand === 'function') {
+    submitCommand(cmd);
+    return;
+  }
+  alert('Command console is loading. Try again in a moment.');
 }
 
 // Load initial data
 runCmd('shield authorize');
 </script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
 {% endblock %}

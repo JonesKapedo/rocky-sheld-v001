@@ -16,7 +16,7 @@ IS_TERMUX=false
 # ═══════════════════════════════════════════
 # PATHS
 # ═══════════════════════════════════════════
-SHIELD_DIR="$HOME/.rocky-shield"
+SHIELD_DIR="${SHIELD_DIR:-$HOME/.rocky-shield}"
 LOG_DIR="$SHIELD_DIR/logs"
 BASELINE_DIR="$SHIELD_DIR/baseline"
 QUARANTINE_DIR="$SHIELD_DIR/quarantine"
@@ -187,13 +187,13 @@ list_established() {
   fi
 }
 
-# Extract PID from a listener/connection line
+# Extract PID from a listener/connection line (POSIX-friendly)
 extract_pid_from_listener() {
   local line="$1"
   if [ "$OS_TYPE" = "windows" ]; then
     echo "$line" | awk '{print $NF}'
   else
-    echo "$line" | grep -oP 'pid=\K[0-9]+' | head -1
+    echo "$line" | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -1
   fi
 }
 
@@ -351,18 +351,16 @@ scan_network() {
   else
     if command -v ss &>/dev/null; then
       ss -tlnp 2>/dev/null | grep -v "127\.0\.0\.1\|::1" | while read -r line; do
-        local port pid
-        port=$(echo "$line" | grep -oP ':\K\d+' | tail -1)
+        port=$(echo "$line" | sed -n 's/.*:\([0-9][0-9]*\)[[:space:]].*/\1/p' | tail -1)
         [ -z "$port" ] && continue
-        pid=$(echo "$line" | grep -oP 'pid=\K[0-9]+' | head -1)
+        pid=$(echo "$line" | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -1)
         [ -n "$pid" ] && kill_suspicious "$pid" "port-$port" "External listener port $port"
         alert "External listener port $port"
       done
       ss -tnp 2>/dev/null | grep ESTAB | \
         grep -E ':(4444|5555|6666|7777|8888|9999|1337|31337|12345|54321) ' | while read -r line; do
         alert "Suspicious outbound (C2 port): $line"
-        local pid
-        pid=$(echo "$line" | grep -oP 'pid=\K[0-9]+' | head -1)
+        pid=$(echo "$line" | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -1)
         [ -n "$pid" ] && kill_suspicious "$pid" "c2-conn" "C2 connection"
       done
     fi
@@ -625,7 +623,7 @@ start_monitor() {
   else
     # Inline fallback monitor
     nohup bash -c '
-      SHIELD_DIR="$HOME/.rocky-shield"
+      SHIELD_DIR="${SHIELD_DIR:-$HOME/.rocky-shield}"
       LOG="$SHIELD_DIR/logs/realtime.log"
       KILL_LOG="$SHIELD_DIR/logs/kills.log"
       PID_FILE="$SHIELD_DIR/monitor.pid"

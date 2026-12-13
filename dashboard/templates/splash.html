@@ -1,59 +1,81 @@
 {% extends "base.html" %}
-{% block title %}Rocky Shield v4.0{% endblock %}
+{% block title %}Rocky Shield v4.0 — Initializing{% endblock %}
 
 {% block body %}
-<div class="auth-page">
+<div class="auth-page rs-boot-page">
   <div class="scanlines"></div>
-  <div class="auth-card" style="text-align: center; max-width: 500px;">
-    <div class="auth-logo" style="margin-bottom: 32px;">
-      <svg viewBox="0 0 36 42" fill="none" class="metallic-shield" style="width: 120px; height: 140px;">
+  <div class="rs-boot-canvas" id="rsBootCanvas" aria-hidden="true">
+    <div class="rs-boot-grid"></div>
+    <div class="rs-boot-sweep"></div>
+  </div>
+
+  <div class="rs-boot-panel" id="rsBootPanel">
+    <div class="rs-boot-topline">
+      <span class="rs-boot-tag">SECURE BOOT SEQUENCE</span>
+      <span class="rs-boot-tag rs-boot-tag-accent">OFFLINE MODE READY</span>
+    </div>
+
+    <div class="rs-boot-logo-wrap">
+      <div class="rs-boot-shield-ring"></div>
+      <svg viewBox="0 0 36 42" fill="none" class="metallic-shield rs-boot-shield-svg" aria-hidden="true">
         <defs>
-          <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:#e63946;stop-opacity:1" />
-            <stop offset="50%" style="stop-color:#0984e3;stop-opacity:1" />
-            <stop offset="100%" style="stop-color:#1a1a1a;stop-opacity:1" />
+          <linearGradient id="bootShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff5f6d"/>
+            <stop offset="45%" stop-color="#e63946"/>
+            <stop offset="100%" stop-color="#0984e3"/>
+          </linearGradient>
+          <linearGradient id="bootShieldChrome" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#6b7280"/>
+            <stop offset="100%" stop-color="#1f2937"/>
           </linearGradient>
         </defs>
-        <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z"
-              stroke="url(#shieldGrad)" stroke-width="2" fill="rgba(230,57,70,0.1)" stroke-linejoin="round"/>
-        <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z"
-              stroke="url(#shieldGrad)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.5"/>
-        <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif"
-              font-size="14" font-weight="900" fill="url(#shieldGrad)">R</text>
+        <path d="M18 1 L33 8 L33 21.5 Q33 34 18 41 Q3 34 3 21.5 L3 8 Z"
+              stroke="url(#bootShieldChrome)" stroke-width="2.2" fill="rgba(8,8,14,0.85)" stroke-linejoin="round"/>
+        <path d="M18 4.5 L30 10 L30 20.8 Q30 31.5 18 37 Q6 31.5 6 20.8 L6 10 Z"
+              stroke="url(#bootShieldGrad)" stroke-width="2" fill="rgba(230,57,70,0.08)" stroke-linejoin="round"/>
+        <path class="rs-boot-shield-core" d="M18 9 L25.5 12.5 L25.5 19.5 Q25.5 27 18 31 Q10.5 27 10.5 19.5 L10.5 12.5 Z"
+              stroke="rgba(116,185,255,0.9)" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+        <text x="18" y="26" text-anchor="middle" font-family="Orbitron,sans-serif"
+              font-size="13" font-weight="900" fill="#eef0f4">R</text>
       </svg>
-      <div class="auth-brand">
-        <span class="brand-rocky" style="font-size: 2.5rem;">ROCKY</span>
-        <span class="brand-shield" style="font-size: 1.5rem;">SHIELD</span>
-      </div>
     </div>
-    
-    <h1 class="auth-heading" style="font-size: 1.8rem;">v4.0 Metallic Edition</h1>
-    <p class="auth-sub" style="font-size: 1rem; margin-bottom: 32px;">
-      Bold. Modern. Secure.<br>
-      Cross-Platform Security Monitor with Metallic Interface
+
+    <div class="rs-boot-wordmark">
+      <div class="rs-boot-wordmark-main"><span class="r">ROCKY</span> <span class="s">SHIELD</span></div>
+      <div class="rs-boot-wordmark-sub">COMMAND DECK · v4.0 METALLIC</div>
+    </div>
+    <p class="rs-boot-creator">
+      <span class="rs-boot-creator-label">Crafted by</span>
+      <span class="rs-boot-creator-name">greatturbinez</span>
+      <span class="rs-boot-creator-handles">
+        <span class="rs-boot-handle">𝕏 @greatturbinez</span>
+        <span class="rs-boot-handle-sep" aria-hidden="true">·</span>
+        <span class="rs-boot-handle">f @kingturbinez</span>
+      </span>
     </p>
-    
-    <div style="display: flex; flex-direction: column; gap: 12px;">
-      <a href="/entry" class="btn btn-primary btn-full">
-        <span class="btn-icon">🚀</span>
-        Launch Dashboard
+
+    <div class="rs-boot-status" id="rsBootStatusText">Initializing subsystems…</div>
+    <div class="rs-boot-bar-track">
+      <div class="rs-boot-bar-fill" id="rsBootBarFill"></div>
+    </div>
+    <div class="rs-boot-meta-row">
+      <span id="rsBootMetaLeft">KERNEL: OK</span>
+      <span id="rsBootMetaRight">ENCRYPTED SESSION</span>
+    </div>
+
+    <div class="rs-boot-log" id="rsBootLog" aria-hidden="true">
+      <div class="rs-boot-log-line">&gt; loading interface modules…</div>
+    </div>
+
+    <div class="rs-boot-actions">
+      <a href="/entry" class="btn btn-primary btn-full rs-boot-enter">
+        <span class="btn-icon">▶</span>
+        Enter Command Deck
       </a>
     </div>
-    
-    <p class="auth-note" style="margin-top: 24px;">
-      <span style="color: var(--green);">✓</span> 8-Layer Scanning Engine
-      <span style="margin: 0 8px;">•</span>
-      <span style="color: var(--blue);">✓</span> Real-Time Monitoring
-      <span style="margin: 0 8px;">•</span>
-      <span style="color: var(--red);">✓</span> Auto-Kill Protection
-    </p>
+    <p class="rs-boot-footnote">No external network required for the UI shell · Local Flask session</p>
   </div>
 </div>
 
-<script>
-// Auto-redirect after 3 seconds
-setTimeout(() => {
-  window.location.href = '/entry';
-}, 3000);
-</script>
+<script src="{{ url_for('static', filename='js/boot.js') }}"></script>
 {% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Profile{% endblock %}
+{% block body %}
+<div class="page-transition-overlay" id="pageTransition" aria-hidden="true"></div>
+<header class="rs-topbar">
+  <div class="rs-topbar-inner">
+    <div class="rs-topbar-needle" aria-hidden="true"></div>
+    <a href="/dashboard" class="rs-brand" aria-label="Rocky Shield home">
+      <svg viewBox="0 0 36 42" fill="none" class="rs-brand-shield" aria-hidden="true">
+        <defs><linearGradient id="topShieldGradP" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff6b7a"/><stop offset="50%" stop-color="#e63946"/><stop offset="100%" stop-color="#0984e3"/></linearGradient></defs>
+        <path d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z" stroke="url(#topShieldGradP)" stroke-width="2" fill="rgba(230,57,70,0.12)" stroke-linejoin="round"/>
+        <path d="M18 6 L28 10.5 L28 20 Q28 30 18 34 Q8 30 8 20 L8 10.5 Z" stroke="url(#topShieldGradP)" stroke-width="1" fill="none" stroke-linejoin="round" opacity="0.55"/>
+        <text x="18" y="27" text-anchor="middle" font-family="Orbitron,sans-serif" font-size="13" font-weight="900" fill="#eef0f4">R</text>
+      </svg>
+      <div>
+        <div class="rs-brand-text"><span class="r">ROCKY</span> <span class="s">SHIELD</span></div>
+        <div class="rs-brand-sub">Great Turbinez Inc</div>
+      </div>
+    </a>
+    <nav class="rs-nav" aria-label="Primary">
+      <a href="/dashboard" class="rs-nav-link" data-nav>Dashboard</a>
+      <a href="/activity" class="rs-nav-link" data-nav>Activity</a>
+      <a href="/processes" class="rs-nav-link" data-nav>Processes</a>
+      <a href="/network" class="rs-nav-link" data-nav>Network</a>
+      <a href="/quarantine" class="rs-nav-link" data-nav>Quarantine</a>
+      <a href="/rules" class="rs-nav-link" data-nav>Rules</a>
+      <a href="/schedule" class="rs-nav-link" data-nav>Schedule</a>
+      <a href="/usage" class="rs-nav-link rs-nav-help" data-nav>HELP?</a>
+    </nav>
+    <div class="rs-topbar-metrics">
+      <span class="rs-pill rs-pill-state"><span class="dot rs-dot-state on" aria-hidden="true"></span><span class="k">SESSION</span><span class="v">ACTIVE</span></span>
+      <a href="/terminal" class="rs-term-trigger" aria-label="Open terminal console" title="Terminal console">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      </a>
+      <a href="/profile" class="rs-user-circle" aria-label="User profile and system info">
+        <span class="rs-user-circle-initial">{{ (user or 'U')[:1]|upper }}</span>
+        <span class="rs-user-circle-name">{{ user }}</span>
+      </a>
+      <a href="/logout" class="rs-logout-pill">Log out</a>
+    </div>
+  </div>
+</header>
+<script src="{{ url_for('static', filename='js/deck.js') }}"></script>
+
+<main class="deck-wrap">
+  <div class="rs-page-hero">
+    <p class="rs-page-hero-eyebrow">Identity · controls</p>
+    <h1 class="rs-page-hero-title">Operator <span>profile</span></h1>
+    <p class="rs-page-hero-lead">Account details, local system snapshot, and quick controls placed here to keep the Dashboard focused.</p>
+  </div>
+
+  <div class="grid-2" style="align-items:start; gap: 2rem;">
+    <div class="card">
+      <div class="card-title">Account</div>
+      <div class="status-rows">
+        <div class="status-row"><span class="s-label">Signed in as</span><span class="s-val s-blue">{{ user }}</span></div>
+        <div class="status-row"><span class="s-label">Hostname</span><span class="s-val">{{ sysinfo.hostname }}</span></div>
+        <div class="status-row"><span class="s-label">Home</span><span class="s-val" style="max-width:55%;text-align:right;word-break:break-all;">{{ sysinfo.home }}</span></div>
+        <div class="status-row"><span class="s-label">Shell</span><span class="s-val">{{ sysinfo.shell }}</span></div>
+        <div class="status-row"><span class="s-label">Locale</span><span class="s-val">{{ sysinfo.lang }}</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Quick controls</div>
+      <p class="card-note">Common actions moved from the Dashboard for a cleaner main view.</p>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:1rem;">
+        <button type="button" class="btn btn-primary btn-full" onclick="location.href='/dashboard'">Open Dashboard</button>
+        <a class="btn btn-secondary btn-full" style="text-decoration:none; display:inline-flex; justify-content:center;" href="/activity">Activity log</a>
+        <a class="btn btn-secondary btn-full" style="text-decoration:none; display:inline-flex; justify-content:center;" href="/terminal">Terminal console</a>
+        <a class="btn btn-secondary btn-full" style="text-decoration:none; display:inline-flex; justify-content:center;" href="/processes">Processes</a>
+        <a class="btn btn-secondary btn-full" style="text-decoration:none; display:inline-flex; justify-content:center;" href="/network">Network</a>
+        <a class="btn btn-secondary btn-full" style="text-decoration:none; display:inline-flex; justify-content:center;" href="/schedule">Schedule</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="align-items:start; gap: 2rem; margin-top:2rem;">
+    <div class="card">
+      <div class="card-title">System</div>
+      <div class="status-rows">
+        <div class="status-row"><span class="s-label">OS</span><span class="s-val">{{ sysinfo.os_release or sysinfo.platform_detail }}</span></div>
+        <div class="status-row"><span class="s-label">Platform</span><span class="s-val">{{ sysinfo.platform }}</span></div>
+        <div class="status-row"><span class="s-label">Architecture</span><span class="s-val">{{ sysinfo.architecture }}</span></div>
+        <div class="status-row"><span class="s-label">CPU</span><span class="s-val" style="max-width:55%;text-align:right;">{{ sysinfo.processor }}</span></div>
+        <div class="status-row"><span class="s-label">Python</span><span class="s-val">{{ sysinfo.python_version }}</span></div>
+        <div class="status-row"><span class="s-label">Uptime</span><span class="s-val s-green">{{ sysinfo.uptime }}</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Network (local)</div>
+      <p class="card-note">Best-effort hints from the host running the dashboard.</p>
+      <div class="status-rows">
+        <div class="status-row"><span class="s-label">Resolved host IP</span><span class="s-val">{{ sysinfo.local_ip }}</span></div>
+        {% if sysinfo.route_src_ip %}
+        <div class="status-row"><span class="s-label">Route source</span><span class="s-val">{{ sysinfo.route_src_ip }}</span></div>
+        {% endif %}
+      </div>
+      <div class="card-title" style="margin-top:1.5rem;">Privileges</div>
+      <div class="status-rows">
+        <div class="status-row"><span class="s-label">Mode</span><span class="s-val {% if priv.elevated %}s-green{% else %}s-yellow{% endif %}">{{ 'Elevated' if priv.elevated else 'Standard (limited)' }}</span></div>
+        {% if priv.detail %}<div class="status-row"><span class="s-label">Detail</span><span class="s-val">{{ priv.detail }}</span></div>{% endif %}
+      </div>
+      {% if not priv.elevated %}
+      <p class="card-note" style="margin-top:1rem;">For deeper inspection or privileged actions, run Rocky Shield with appropriate admin/root permissions.</p>
+      {% endif %}
+    </div>
+  </div>
+</main>
+</main>
+<script src="{{ url_for('static', filename='js/deck.js') }}"></script>
+{% endblock %}

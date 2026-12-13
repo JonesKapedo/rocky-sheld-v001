@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Rocky Shield monitor wrapper for Snap
+
+set -e
+
+# Setup directories
+SHIELD_DIR="${SHIELD_DIR:-$SNAP_DATA/.rocky-shield}"
+LOG_DIR="${LOG_DIR:-$SHIELD_DIR/logs}"
+BASELINE_DIR="${BASELINE_DIR:-$SHIELD_DIR/baseline}"
+QUARANTINE_DIR="${QUARANTINE_DIR:-$SHIELD_DIR/quarantine}"
+
+mkdir -p "$LOG_DIR" "$BASELINE_DIR" "$QUARANTINE_DIR"
+
+# Export environment for the script
+export SHIELD_DIR LOG_DIR BASELINE_DIR QUARANTINE_DIR
+export HOME="$SNAP_DATA"
+export IS_SNAP=true
+
+# Run the monitor script
+exec bash "$SNAP/lib/monitor.sh" "$@"
