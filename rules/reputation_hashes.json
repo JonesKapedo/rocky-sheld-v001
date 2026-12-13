@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "source": "rocky-shield-local",
+  "notes": "Local known-bad SHA256 reputation DB. Extend freely. Entries are examples/public malware family markers — verify in your environment.",
+  "hashes": {
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855": {
+      "name": "empty-file-placeholder",
+      "severity": "info",
+      "family": "none",
+      "action": "ignore"
+    }
+  },
+  "name_hints": {
+    "xmrig": {"severity": "critical", "family": "miner"},
+    "minerd": {"severity": "critical", "family": "miner"},
+    "kdevtmpfsi": {"severity": "critical", "family": "miner"},
+    "kinsing": {"severity": "critical", "family": "miner"},
+    "meterpreter": {"severity": "critical", "family": "rat"},
+    "mimikatz": {"severity": "critical", "family": "credential_theft"},
+    "msfvenom": {"severity": "high", "family": "payload"},
+    "nc": {"severity": "high", "family": "dual_use"},
+    "ncat": {"severity": "high", "family": "dual_use"},
+    "hydra": {"severity": "high", "family": "bruteforce"},
+    "sqlmap": {"severity": "high", "family": "exploitation"}
+  }
+}

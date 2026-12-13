@@ -6,9 +6,10 @@
   <title>{% block title %}Rocky Shield{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/command_center.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css') }}"/>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   {% block body %}{% endblock %}
   {% block scripts %}{% endblock %}
 </body>

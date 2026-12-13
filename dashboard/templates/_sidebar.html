@@ -1,0 +1,87 @@
+<aside class="rs-sidebar" aria-label="Primary navigation">
+  <div class="rs-side-brand-row" style="display:flex;align-items:center;gap:10px;padding:4px 6px 8px;">
+    <button type="button"
+      class="rs-shield-power {% if monitor %}rs-power-on{% else %}rs-power-off{% endif %} {% if priv and priv.elevated %}rs-shield-admin{% endif %}"
+      id="rsShieldPowerBtn"
+      aria-label="Toggle shield protection"
+      title="{% if monitor %}Shield ON — click to stop monitor{% else %}Shield OFF — click to start monitor{% endif %}">
+      <svg viewBox="0 0 36 42" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="sideShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#f5e6a3"/>
+            <stop offset="45%" stop-color="#d4af37"/>
+            <stop offset="100%" stop-color="#8a6d2e"/>
+          </linearGradient>
+          <linearGradient id="sideShieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="rgba(212,175,55,0.4)"/>
+            <stop offset="100%" stop-color="rgba(212,175,55,0.08)"/>
+          </linearGradient>
+        </defs>
+        <path class="rs-shield-outer" d="M18 2 L32 8.5 L32 22 Q32 34 18 40 Q4 34 4 22 L4 8.5 Z" stroke="url(#sideShieldGrad)" stroke-width="2.2" fill="url(#sideShieldFill)" stroke-linejoin="round"/>
+        <path class="rs-shield-inner" d="M18 7 L27 11 L27 21 Q27 29 18 33 Q9 29 9 21 L9 11 Z" stroke="url(#sideShieldGrad)" stroke-width="1.15" fill="none" opacity="0.9"/>
+        <path d="M18 14 L22 22 L18 20 L14 22 Z" fill="url(#sideShieldGrad)" opacity="0.95"/>
+      </svg>
+    </button>
+    <a href="/dashboard" class="rs-side-brand" style="padding:0">
+      <div>
+        <div class="rs-side-brand-text"><span>ROCKY</span> SHIELD</div>
+        <div class="rs-side-brand-sub">Great Turbinez Inc</div>
+      </div>
+    </a>
+  </div>
+
+  <nav class="rs-sidebar-nav">
+    <a class="rs-side-link {% if page == 'dashboard' %}active{% endif %}" href="/dashboard" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      Dashboard
+    </a>
+    <a class="rs-side-link {% if page == 'processes' %}active{% endif %}" href="/processes" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      Processes
+    </a>
+    <a class="rs-side-link {% if page == 'network' %}active{% endif %}" href="/network" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 7-7"/><path d="M5 12a7 7 0 0 0 7 7"/><path d="M19 12a7 7 0 0 0-7-7"/><path d="M19 12a7 7 0 0 1-7 7"/></svg>
+      Network
+    </a>
+    <a class="rs-side-link {% if page == 'quarantine' %}active{% endif %}" href="/quarantine" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Quarantine
+    </a>
+    <a class="rs-side-link {% if page == 'rules' %}active{% endif %}" href="/rules" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5h12"/><path d="M9 12h12"/><path d="M9 19h12"/><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/></svg>
+      Rules
+    </a>
+    <a class="rs-side-link {% if page == 'activity' %}active{% endif %}" href="/activity" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      Activity
+    </a>
+    <a class="rs-side-link {% if page == 'terminal' %}active{% endif %}" href="/terminal" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      Console
+    </a>
+    <a class="rs-side-link {% if page == 'usage' %}active{% endif %}" href="/usage" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+      Help
+    </a>
+  </nav>
+
+  <div class="rs-sidebar-foot">
+    <div class="rs-side-status"><span>Monitor</span><span class="{% if monitor %}on{% else %}off{% endif %}" id="rsSideMon">{% if monitor %}ON{% else %}OFF{% endif %}</span></div>
+    <div class="rs-side-status"><span>Auto-kill</span><span class="{% if autokill %}on{% else %}off{% endif %}" id="rsSideAk">{% if autokill %}ARMED{% else %}OFF{% endif %}</span></div>
+    <a href="/profile" class="rs-side-link" style="margin-top:4px">Profile</a>
+    <a href="/logout" class="rs-side-link">Log out</a>
+  </div>
+</aside>
+<script>
+(function(){
+  var pwr = document.getElementById('rsShieldPowerBtn');
+  if (!pwr) return;
+  pwr.addEventListener('click', function(){
+    pwr.classList.add('rs-shield-powering');
+    setTimeout(function(){ pwr.classList.remove('rs-shield-powering'); }, 850);
+    var on = pwr.classList.contains('rs-power-on');
+    if (typeof runCmd === 'function') runCmd(on ? 'shield stop' : 'shield start');
+    else if (typeof window.toggleMonitor === 'function') window.toggleMonitor();
+  });
+})();
+</script>
