@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # ROCKY SHIELD — Monitor launcher
-# Prefers native Python realtime agent (psutil + watchdog); falls back to bash loop.
+# Prefers native Python realtime agent from dedicated venv (PEP 668 safe).
+# Falls back to bash loop if Python agent cannot run.
 
 SHIELD_DIR="${SHIELD_DIR:-$HOME/.rocky-shield}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+VENV_DIR="$SHIELD_DIR/venv"
 
-# Resolve agent path (installed copy or repo copy)
+# Resolve agent path
 AGENT=""
 for cand in \
   "$SHIELD_DIR/agent/realtime_agent.py" \
@@ -15,19 +17,39 @@ do
   if [ -f "$cand" ]; then AGENT="$cand"; break; fi
 done
 
+# Prefer venv Python (avoids externally-managed-environment / missing deps)
+resolve_py() {
+  if [ -x "$VENV_DIR/bin/python" ]; then echo "$VENV_DIR/bin/python"; return; fi
+  if [ -x "$VENV_DIR/Scripts/python.exe" ]; then echo "$VENV_DIR/Scripts/python.exe"; return; fi
+  # Repo venv (dashboard)
+  if [ -x "$SCRIPT_DIR/../venv/bin/python" ]; then echo "$SCRIPT_DIR/../venv/bin/python"; return; fi
+  if [ -x "$SCRIPT_DIR/venv/bin/python" ]; then echo "$SCRIPT_DIR/venv/bin/python"; return; fi
+  if command -v python3 >/dev/null 2>&1; then echo "python3"; return; fi
+  if command -v python >/dev/null 2>&1; then echo "python"; return; fi
+  echo ""
+}
+
 if [ -n "$AGENT" ]; then
-  if command -v python3 >/dev/null 2>&1; then
-    PY=python3
-  elif command -v python >/dev/null 2>&1; then
-    PY=python
-  else
-    PY=""
-  fi
+  PY="$(resolve_py)"
   if [ -n "$PY" ]; then
-    # Prefer Python agent
-    export SHIELD_DIR
-    export ROCKY_SHIELD_INTERVAL="${ROCKY_SHIELD_INTERVAL:-3}"
-    exec "$PY" "$AGENT"
+    # Quick check that psutil imports; if not, try one venv repair then bash fallback
+    if ! "$PY" -c "import psutil" 2>/dev/null; then
+      if [ -x "$VENV_DIR/bin/python" ] || [ -x "$VENV_DIR/Scripts/python.exe" ]; then
+        "$PY" -m pip install -q psutil watchdog 2>/dev/null || true
+      elif command -v python3 >/dev/null 2>&1; then
+        # Create venv on the fly if missing
+        python3 -m venv "$VENV_DIR" 2>/dev/null || true
+        if [ -x "$VENV_DIR/bin/python" ]; then
+          PY="$VENV_DIR/bin/python"
+          "$PY" -m pip install -q psutil watchdog 2>/dev/null || true
+        fi
+      fi
+    fi
+    if "$PY" -c "import psutil" 2>/dev/null; then
+      export SHIELD_DIR
+      export ROCKY_SHIELD_INTERVAL="${ROCKY_SHIELD_INTERVAL:-3}"
+      exec "$PY" "$AGENT"
+    fi
   fi
 fi
 
@@ -37,8 +59,6 @@ case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) OS_TYPE="windows" ;;
   Darwin*)               OS_TYPE="macos"   ;;
 esac
-IS_TERMUX=false
-[ -d "/data/data/com.termux" ] && IS_TERMUX=true
 
 LOG_FILE="$SHIELD_DIR/logs/realtime.log"
 KILL_LOG="$SHIELD_DIR/logs/kills.log"
