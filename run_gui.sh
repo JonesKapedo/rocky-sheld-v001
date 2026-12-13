@@ -8,4 +8,4 @@ if [ -x "$SCRIPT_DIR/venv/bin/python" ]; then
 else
   PY="python3"
 fi
-exec "$PY" app.py
+exec "$PY" wsgi_v5.py
