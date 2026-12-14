@@ -1,5 +1,5 @@
 <aside class="rs-sidebar" aria-label="Primary navigation">
-  <div class="rs-side-brand-row" style="display:flex;align-items:center;gap:10px;padding:4px 6px 8px;">
+  <div class="rs-side-brand-row" style="display:flex;align-items:center;gap:8px;padding:2px 4px 6px;">
     <button type="button"
       class="rs-shield-power {% if monitor %}rs-power-on{% else %}rs-power-off{% endif %} {% if priv and priv.elevated %}rs-shield-admin{% endif %}"
       id="rsShieldPowerBtn"
@@ -25,7 +25,7 @@
     <a href="/dashboard" class="rs-side-brand" style="padding:0">
       <div>
         <div class="rs-side-brand-text"><span>ROCKY</span> SHIELD</div>
-        <div class="rs-side-brand-sub">Great Turbinez Inc</div>
+        <div class="rs-side-brand-sub">v5.1 · local</div>
       </div>
     </a>
   </div>
@@ -33,15 +33,15 @@
   <nav class="rs-sidebar-nav">
     <a class="rs-side-link {% if page == 'dashboard' %}active{% endif %}" href="/dashboard" data-nav>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-      Dashboard
+      Dash
     </a>
     <a class="rs-side-link {% if page == 'processes' %}active{% endif %}" href="/processes" data-nav>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-      Processes
+      Proc
     </a>
     <a class="rs-side-link {% if page == 'network' %}active{% endif %}" href="/network" data-nav>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 7-7"/><path d="M5 12a7 7 0 0 0 7 7"/><path d="M19 12a7 7 0 0 0-7-7"/><path d="M19 12a7 7 0 0 1-7 7"/></svg>
-      Network
+      Net
     </a>
     <a class="rs-side-link {% if page == 'quarantine' %}active{% endif %}" href="/quarantine" data-nav>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -68,7 +68,7 @@
   <div class="rs-sidebar-foot">
     <div class="rs-side-status"><span>Monitor</span><span class="{% if monitor %}on{% else %}off{% endif %}" id="rsSideMon">{% if monitor %}ON{% else %}OFF{% endif %}</span></div>
     <div class="rs-side-status"><span>Auto-kill</span><span class="{% if autokill %}on{% else %}off{% endif %}" id="rsSideAk">{% if autokill %}ARMED{% else %}OFF{% endif %}</span></div>
-    <a href="/profile" class="rs-side-link" style="margin-top:4px">Profile</a>
+    <a href="/profile" class="rs-side-link" style="margin-top:2px">Profile</a>
     <a href="/logout" class="rs-side-link">Log out</a>
   </div>
 </aside>
@@ -80,6 +80,9 @@
     pwr.classList.add('rs-shield-powering');
     setTimeout(function(){ pwr.classList.remove('rs-shield-powering'); }, 850);
     var on = pwr.classList.contains('rs-power-on');
+    if (typeof window.rsTermDockPrepare === 'function') {
+      window.rsTermDockPrepare(on ? 'shield stop' : 'shield start');
+    }
     if (typeof runCmd === 'function') runCmd(on ? 'shield stop' : 'shield start');
     else if (typeof window.toggleMonitor === 'function') window.toggleMonitor();
   });

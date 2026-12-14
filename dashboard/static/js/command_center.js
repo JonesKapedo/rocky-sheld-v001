@@ -1,4 +1,4 @@
-/* ROCKY SHIELD v5 — Live command center telemetry + threat feed */
+/* ROCKY SHIELD v5.1 — Live command center telemetry + threat feed + dock sync */
 (function () {
   function $(id) { return document.getElementById(id); }
 
@@ -68,6 +68,17 @@
     setText('rsAkLabel', ak ? 'Auto-kill ARMED' : 'Auto-kill OFF');
     setText('rsArmedLabel', (mon && ak) ? 'Protection ARMED' : 'Protection passive');
 
+    var sideMon = $('rsSideMon');
+    var sideAk = $('rsSideAk');
+    if (sideMon) {
+      sideMon.textContent = mon ? 'ON' : 'OFF';
+      sideMon.className = mon ? 'on' : 'off';
+    }
+    if (sideAk) {
+      sideAk.textContent = ak ? 'ARMED' : 'OFF';
+      sideAk.className = ak ? 'on' : 'off';
+    }
+
     renderEvents(data.events || []);
   }
 
@@ -76,6 +87,7 @@
     var cpu = Math.round(m.cpu_percent || m.cpu || 0);
     var ram = Math.round(m.memory_percent || m.ram_percent || m.memory || 0);
     var disk = Math.round(m.disk_percent || m.disk || 0);
+
     setText('rsCpuVal', cpu + '%');
     setText('rsRamVal', ram + '%');
     setText('rsDiskVal', disk + '%');
@@ -83,11 +95,47 @@
     setWidth('rsRamBar', ram);
     setWidth('rsDiskBar', disk);
 
+    setText('rsCpuVal2', cpu + '%');
+    setText('rsRamVal2', ram + '%');
+    setText('rsDiskVal2', disk + '%');
+    setWidth('rsCpuBar2', cpu);
+    setWidth('rsRamBar2', ram);
+    setWidth('rsDiskBar2', disk);
+
+    if (m.memory_used && m.memory_total) {
+      setText('rsRamSub', m.memory_used + ' / ' + m.memory_total);
+    } else {
+      setText('rsRamSub', 'used');
+    }
+    if (m.disk_used && m.disk_total) {
+      setText('rsDiskSub', m.disk_used + ' / ' + m.disk_total);
+    } else {
+      setText('rsDiskSub', 'volume');
+    }
+
+    var netEl = $('rsNetVal');
+    var netSub = $('rsNetSub');
+    if (netEl) {
+      if (typeof m.net_up !== 'undefined' || typeof m.bytes_sent !== 'undefined') {
+        netEl.textContent = 'UP';
+        if (netSub) netSub.textContent = 'active';
+      } else if (m.offline === true) {
+        netEl.textContent = 'OFF';
+        if (netSub) netSub.textContent = 'offline';
+      } else {
+        netEl.textContent = 'ON';
+        if (netSub) netSub.textContent = 'local';
+      }
+    }
+
     var health = 100;
-    if (cpu > 80) health -= 15; else if (cpu > 60) health -= 8;
-    if (ram > 90) health -= 15; else if (ram > 75) health -= 8;
-    setText('rsHealthScore', String(Math.max(0, health)));
-    setWidth('rsHealthRingProxy', health);
+    if (cpu > 85) health -= 18; else if (cpu > 70) health -= 10; else if (cpu > 55) health -= 5;
+    if (ram > 92) health -= 18; else if (ram > 80) health -= 10; else if (ram > 65) health -= 5;
+    if (disk > 95) health -= 12; else if (disk > 88) health -= 6;
+    health = Math.max(0, Math.min(100, health));
+    setText('rsHealthScore', String(health));
+    setText('rsHeroScore', String(health));
+    setText('rsHealthSub', health >= 85 ? 'stable' : (health >= 65 ? 'elevated' : 'stressed'));
   }
 
   async function tick() {
@@ -101,6 +149,17 @@
     } catch (e) {}
   }
 
+  var stripToggle = $('rsScanStripToggle');
+  if (stripToggle) {
+    stripToggle.addEventListener('click', function () {
+      var strip = $('rsScanStrip');
+      if (!strip) return;
+      var open = strip.classList.toggle('expanded');
+      stripToggle.textContent = open ? 'Hide details' : 'Show details';
+      stripToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+
   tick();
-  setInterval(tick, 3000);
+  setInterval(tick, 2800);
 })();
