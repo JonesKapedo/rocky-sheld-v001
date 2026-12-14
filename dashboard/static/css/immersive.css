@@ -1,0 +1,210 @@
+/* ROCKY SHIELD — Immersive Power Layer
+   Shadow-led depth · minimal outlines · seamless architecture */
+
+:root {
+  --rs-bg: #030303;
+  --rs-bg-elev: #070707;
+  --rs-surface: rgba(12, 12, 12, 0.92);
+  --rs-surface-strong: #0a0a0a;
+  --rs-border: transparent;
+  --rs-border-strong: transparent;
+  --shell-border: transparent;
+  --cc-border: none;
+  --cc-panel: linear-gradient(160deg, rgba(14,14,14,0.98) 0%, rgba(6,6,6,1) 100%);
+  --cc-glow: 0 18px 50px rgba(0,0,0,0.85), 0 0 40px rgba(212,175,55,0.04);
+  --depth-1: 0 4px 16px rgba(0,0,0,0.7);
+  --depth-2: 0 12px 36px rgba(0,0,0,0.8);
+  --depth-3: 0 22px 60px rgba(0,0,0,0.9);
+  --gold-haze: 0 0 40px rgba(212,175,55,0.12);
+}
+
+html, body, body.rs-app-body {
+  background: #020202 !important;
+}
+
+body::before {
+  background:
+    radial-gradient(ellipse 90% 55% at 15% 10%, rgba(212,175,55,0.05) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 50% at 85% 90%, rgba(120,40,20,0.05) 0%, transparent 50%),
+    radial-gradient(ellipse 100% 100% at 50% 40%, rgba(0,0,0,0.95) 0%, transparent 70%) !important;
+  animation: bgPulse 14s ease-in-out infinite;
+}
+body::after {
+  background-image:
+    linear-gradient(rgba(212,175,55,0.008) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212,175,55,0.008) 1px, transparent 1px) !important;
+  background-size: 72px 72px !important;
+  opacity: 0.7;
+}
+
+.rs-sidebar {
+  border-right: none !important;
+  box-shadow: 12px 0 40px rgba(0,0,0,0.75), inset -1px 0 0 rgba(212,175,55,0.04) !important;
+  background: linear-gradient(180deg, #080808 0%, #040404 100%) !important;
+}
+
+.rs-topstrip {
+  border-bottom: none !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.55) !important;
+  background: rgba(6,6,6,0.88) !important;
+}
+
+.rs-side-link { border: none !important; box-shadow: none !important; }
+.rs-side-link:hover {
+  background: rgba(212,175,55,0.07) !important;
+  box-shadow: -6px 0 24px rgba(212,175,55,0.08) !important;
+}
+.rs-side-link.active {
+  background: linear-gradient(90deg, rgba(212,175,55,0.16), transparent) !important;
+  box-shadow: inset 3px 0 0 var(--rs-gold-bright), 0 0 24px rgba(212,175,55,0.1) !important;
+  border: none !important;
+}
+
+.rs-cc-card,
+.rs-diag-card,
+.rs-app-shell .panel,
+.rs-app-shell .rs-cc-card {
+  border: none !important;
+  background: var(--cc-panel) !important;
+  box-shadow: var(--depth-2), var(--gold-haze) !important;
+  backdrop-filter: blur(12px);
+}
+.rs-cc-card:hover,
+.rs-diag-card:hover {
+  border: none !important;
+  box-shadow: var(--depth-3), 0 0 50px rgba(212,175,55,0.1) !important;
+  transform: translateY(-2px);
+}
+.rs-cc-card::before {
+  height: 1px !important;
+  background: linear-gradient(90deg, transparent, rgba(212,175,55,0.55), transparent) !important;
+  opacity: 0.7;
+}
+
+.rs-cc-pill,
+.rs-clock-pill {
+  border: none !important;
+  background: rgba(0,0,0,0.45) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), 0 4px 14px rgba(0,0,0,0.5);
+}
+.rs-cc-pill:hover {
+  box-shadow: inset 0 0 0 1px rgba(212,175,55,0.2), 0 0 18px rgba(212,175,55,0.12);
+}
+
+.rs-cc-action {
+  border: none !important;
+  background: rgba(212,175,55,0.07) !important;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(212,175,55,0.12);
+}
+.rs-cc-action:hover {
+  border: none !important;
+  background: rgba(212,175,55,0.14) !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.6), 0 0 28px rgba(212,175,55,0.18);
+}
+.rs-cc-action.primary {
+  background: linear-gradient(135deg, rgba(212,175,55,0.28), rgba(212,175,55,0.08)) !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.55), 0 0 30px rgba(212,175,55,0.15);
+}
+
+.rs-cc-metric,
+.rs-cc-event {
+  border: none !important;
+  background: rgba(0,0,0,0.35) !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+}
+.rs-cc-event:hover,
+.rs-cc-metric:hover {
+  box-shadow: 0 8px 22px rgba(0,0,0,0.55), 0 0 20px rgba(212,175,55,0.08);
+}
+.rs-cc-sev { border: none !important; box-shadow: 0 0 12px rgba(0,0,0,0.4); }
+
+.rs-cc-meter,
+.rs-diag-card .bar,
+.rs-cc-metric .bar {
+  background: rgba(0,0,0,0.55) !important;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);
+}
+
+.rs-term-dock {
+  border-top: none !important;
+  box-shadow: 0 -20px 50px rgba(0,0,0,0.85), 0 -1px 0 rgba(212,175,55,0.12) !important;
+  background: linear-gradient(180deg, #0a0a0a 0%, #030303 100%) !important;
+}
+.rs-term-dock-bar {
+  border-bottom: none !important;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+}
+.rs-term-dock-btn {
+  border: none !important;
+  background: rgba(255,255,255,0.04) !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+}
+.rs-term-dock-btn:hover {
+  background: rgba(212,175,55,0.12) !important;
+  box-shadow: 0 0 18px rgba(212,175,55,0.15);
+}
+
+.rs-scan-strip {
+  border: none !important;
+  background: rgba(0,0,0,0.45) !important;
+  box-shadow: var(--depth-1);
+}
+.rs-scan-strip-toggle {
+  border: none !important;
+  background: rgba(255,255,255,0.04);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+}
+
+.whitelist-input,
+.form-input {
+  border: none !important;
+  background: rgba(0,0,0,0.55) !important;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.03);
+}
+.whitelist-input:focus,
+.form-input:focus {
+  border: none !important;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.7), 0 0 0 1px rgba(212,175,55,0.35), 0 0 22px rgba(212,175,55,0.15) !important;
+}
+.whitelist-btn {
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5), 0 0 16px rgba(212,175,55,0.12);
+}
+
+.btn { border: none !important; }
+.btn-primary {
+  box-shadow: 0 8px 24px rgba(0,0,0,0.55), 0 0 28px rgba(212,175,55,0.25) !important;
+}
+.btn-secondary {
+  background: rgba(20,20,20,0.9) !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.55) !important;
+}
+.btn-secondary:hover {
+  box-shadow: 0 8px 22px rgba(0,0,0,0.6), 0 0 20px rgba(212,175,55,0.12) !important;
+}
+
+.auth-card {
+  border: none !important;
+  box-shadow: var(--depth-3), 0 0 60px rgba(212,175,55,0.12) !important;
+}
+
+.rs-page-hero-lead,
+.rs-cc-sub { color: rgba(255,255,255,0.38); }
+
+.rs-cc-score {
+  text-shadow: 0 0 30px rgba(255,215,0,0.45), 0 0 60px rgba(212,175,55,0.2) !important;
+}
+.rs-cc-threat-level.CRITICAL {
+  text-shadow: 0 0 28px rgba(255,40,40,0.65), 0 0 50px rgba(255,0,0,0.25) !important;
+}
+
+.rs-sidebar-foot,
+.rs-scan-strip-body {
+  border-top: none !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+}
+
+*:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(212,175,55,0.35), 0 0 18px rgba(212,175,55,0.2) !important;
+}
