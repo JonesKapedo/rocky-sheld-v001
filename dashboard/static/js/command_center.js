@@ -1,10 +1,15 @@
-/* ROCKY SHIELD v5.1 — Live command center telemetry + threat feed + dock sync */
+/* ROCKY SHIELD v5.2 — Live command center telemetry + eco throttle */
 (function () {
   function $(id) { return document.getElementById(id); }
 
   function setText(id, value) {
     var el = $(id);
-    if (el) el.textContent = value;
+    if (!el) return;
+    if (el.textContent !== String(value)) {
+      el.textContent = value;
+      el.classList.add('tick');
+      setTimeout(function () { el.classList.remove('tick'); }, 220);
+    }
   }
 
   function setWidth(id, pct) {
@@ -69,15 +74,31 @@
     setText('rsArmedLabel', (mon && ak) ? 'Protection ARMED' : 'Protection passive');
 
     var sideMon = $('rsSideMon');
-    var sideAk = $('rsSideAk');
     if (sideMon) {
       sideMon.textContent = mon ? 'ON' : 'OFF';
       sideMon.className = mon ? 'on' : 'off';
     }
+    var sideAk = $('rsSideAk');
     if (sideAk) {
       sideAk.textContent = ak ? 'ARMED' : 'OFF';
       sideAk.className = ak ? 'on' : 'off';
     }
+
+    var pwr = $('rsShieldPowerBtn');
+    if (pwr) {
+      pwr.classList.toggle('rs-power-on', mon);
+      pwr.classList.toggle('rs-power-off', !mon);
+      pwr.title = mon ? 'Shield ON — click to stop monitor' : 'Shield OFF — click to start monitor';
+    }
+
+    if (typeof window.rsSetShieldPowerClass === 'function') {
+      window.rsSetShieldPowerClass(mon);
+    }
+
+    var live = $('rsLiveDot');
+    if (live) live.className = 'rs-live-dot' + (mon ? '' : ' off');
+    var liveLbl = $('rsLiveLabel');
+    if (liveLbl) liveLbl.textContent = mon ? 'LIVE' : 'HALTED';
 
     renderEvents(data.events || []);
   }
@@ -116,17 +137,17 @@
     var netEl = $('rsNetVal');
     var netSub = $('rsNetSub');
     if (netEl) {
-      if (typeof m.net_up !== 'undefined' || typeof m.bytes_sent !== 'undefined') {
-        netEl.textContent = 'UP';
-        if (netSub) netSub.textContent = 'active';
-      } else if (m.offline === true) {
+      if (m.offline === true) {
         netEl.textContent = 'OFF';
-        if (netSub) netSub.textContent = 'offline';
+        if (netSub) netSub.textContent = 'air-gapped';
       } else {
         netEl.textContent = 'ON';
         if (netSub) netSub.textContent = 'local';
       }
     }
+
+    var procs = m.process_count || m.processes || m.proc_count;
+    if (procs != null) setText('rsProcVal', String(procs));
 
     var health = 100;
     if (cpu > 85) health -= 18; else if (cpu > 70) health -= 10; else if (cpu > 55) health -= 5;
@@ -160,6 +181,19 @@
     });
   }
 
-  tick();
-  setInterval(tick, 2800);
+  var liveTimer = null;
+  var liveMs = document.body.classList.contains('rs-eco') ? 8000 : 2500;
+
+  function startLive(ms) {
+    liveMs = ms || liveMs;
+    if (liveTimer) clearInterval(liveTimer);
+    tick();
+    liveTimer = setInterval(tick, liveMs);
+  }
+
+  window.rsSetLiveInterval = function (ms) {
+    startLive(ms || 2500);
+  };
+
+  startLive(liveMs);
 })();

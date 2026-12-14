@@ -90,9 +90,9 @@ body.rs-app-body {
 }
 
 .rs-diag-strip {
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .rs-diag-strip { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 }
 @media (max-width: 640px) {
