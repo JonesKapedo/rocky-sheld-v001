@@ -74,17 +74,51 @@
 </aside>
 <script>
 (function(){
-  var pwr = document.getElementById('rsShieldPowerBtn');
-  if (!pwr) return;
-  pwr.addEventListener('click', function(){
+  function toggleShield(){
+    var pwr = document.getElementById('rsShieldPowerBtn');
+    if (!pwr) return;
     pwr.classList.add('rs-shield-powering');
     setTimeout(function(){ pwr.classList.remove('rs-shield-powering'); }, 850);
     var on = pwr.classList.contains('rs-power-on');
-    if (typeof window.rsTermDockPrepare === 'function') {
-      window.rsTermDockPrepare(on ? 'shield stop' : 'shield start');
+    var cmd = on ? 'shield stop' : 'shield start';
+    try { if (typeof window.rsTermDockPrepare === 'function') window.rsTermDockPrepare(cmd); } catch(e){}
+    if (typeof runCmd === 'function') {
+      runCmd(cmd);
+    } else if (window.io && typeof io === 'function') {
+      try {
+        var s = io({ transports: ['websocket', 'polling'] });
+        s.emit('run_command', { command: cmd });
+      } catch (err) { console.warn('shield toggle socket failed', err); }
+    } else {
+      console.warn('runCmd unavailable');
     }
-    if (typeof runCmd === 'function') runCmd(on ? 'shield stop' : 'shield start');
-    else if (typeof window.toggleMonitor === 'function') window.toggleMonitor();
-  });
+    if (on) {
+      pwr.classList.remove('rs-power-on');
+      pwr.classList.add('rs-power-off');
+      pwr.title = 'Shield OFF — click to start monitor';
+    } else {
+      pwr.classList.remove('rs-power-off');
+      pwr.classList.add('rs-power-on');
+      pwr.title = 'Shield ON — click to stop monitor';
+    }
+    var sideMon = document.getElementById('rsSideMon');
+    if (sideMon) {
+      sideMon.textContent = on ? 'OFF' : 'ON';
+      sideMon.className = on ? 'off' : 'on';
+    }
+  }
+  function bind(){
+    var pwr = document.getElementById('rsShieldPowerBtn');
+    if (!pwr || pwr.dataset.bound === '1') return;
+    pwr.dataset.bound = '1';
+    pwr.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      toggleShield();
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+  window.toggleMonitor = toggleShield;
 })();
 </script>
