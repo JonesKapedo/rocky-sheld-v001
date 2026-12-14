@@ -1,11 +1,10 @@
-/* ROCKY SHIELD v5.2 — Live command center telemetry + eco throttle */
+/* ROCKY SHIELD v5.1 — Live command center telemetry + threat feed + dock sync */
 (function () {
   function $(id) { return document.getElementById(id); }
 
   function setText(id, value) {
     var el = $(id);
-    if (!el) return;
-    if (el.textContent !== String(value)) {
+    if (el) {
       el.textContent = value;
       el.classList.add('tick');
       setTimeout(function () { el.classList.remove('tick'); }, 220);
@@ -40,10 +39,10 @@
         '<article class="rs-cc-event">' +
           '<span class="rs-cc-sev ' + sev + '">' + sev + '</span>' +
           '<div class="rs-cc-event-body">' +
-            '<strong>' + action.toUpperCase() + ' — ' + summary + '</strong>' +
-            '<span>' + meta + '</span>' +
+            '<strong>' + summary + '</strong>' +
+            '<span>' + meta + (ts ? (' · ' + ts) : '') + '</span>' +
           '</div>' +
-          '<time>' + ts + '</time>' +
+          '<span class="rs-cc-sev ' + sev + '">' + action + '</span>' +
         '</article>'
       );
     }).join('');
@@ -74,31 +73,27 @@
     setText('rsArmedLabel', (mon && ak) ? 'Protection ARMED' : 'Protection passive');
 
     var sideMon = $('rsSideMon');
+    var sideAk = $('rsSideAk');
     if (sideMon) {
       sideMon.textContent = mon ? 'ON' : 'OFF';
       sideMon.className = mon ? 'on' : 'off';
     }
-    var sideAk = $('rsSideAk');
     if (sideAk) {
       sideAk.textContent = ak ? 'ARMED' : 'OFF';
       sideAk.className = ak ? 'on' : 'off';
     }
 
+    var liveLbl = $('rsLiveLabel');
+    if (liveLbl) liveLbl.textContent = mon ? 'LIVE' : 'HALTED';
+
+    document.body.classList.toggle('rs-power-off', !mon);
     var pwr = $('rsShieldPowerBtn');
     if (pwr) {
       pwr.classList.toggle('rs-power-on', mon);
       pwr.classList.toggle('rs-power-off', !mon);
-      pwr.title = mon ? 'Shield ON — click to stop monitor' : 'Shield OFF — click to start monitor';
     }
-
-    if (typeof window.rsSetShieldPowerClass === 'function') {
-      window.rsSetShieldPowerClass(mon);
-    }
-
-    var live = $('rsLiveDot');
-    if (live) live.className = 'rs-live-dot' + (mon ? '' : ' off');
-    var liveLbl = $('rsLiveLabel');
-    if (liveLbl) liveLbl.textContent = mon ? 'LIVE' : 'HALTED';
+    if (!mon && window.rsSetLiveInterval) window.rsSetLiveInterval(window.RS_BG_MODE ? 20000 : 12000);
+    if (mon && window.rsSetLiveInterval) window.rsSetLiveInterval(window.RS_BG_MODE ? 10000 : 2500);
 
     renderEvents(data.events || []);
   }
@@ -147,7 +142,11 @@
     }
 
     var procs = m.process_count || m.processes || m.proc_count;
-    if (procs != null) setText('rsProcVal', String(procs));
+    if (procs != null) {
+      setText('rsProcVal', String(procs));
+      setText('rsProcLive', String(procs));
+      setText('rsProcLiveSub', 'processes');
+    }
 
     var health = 100;
     if (cpu > 85) health -= 18; else if (cpu > 70) health -= 10; else if (cpu > 55) health -= 5;
@@ -182,7 +181,7 @@
   }
 
   var liveTimer = null;
-  var liveMs = document.body.classList.contains('rs-eco') ? 8000 : 2500;
+  var liveMs = document.body.classList.contains('rs-eco') || window.RS_BG_MODE ? 8000 : 2500;
 
   function startLive(ms) {
     liveMs = ms || liveMs;
@@ -194,6 +193,13 @@
   window.rsSetLiveInterval = function (ms) {
     startLive(ms || 2500);
   };
+  window.rsRefreshPosture = tick;
 
   startLive(liveMs);
+
+  window.addEventListener('rs-bg-mode', function (ev) {
+    var on = ev && ev.detail && ev.detail.on;
+    if (on) startLive(12000);
+    else startLive(document.body.classList.contains('rs-power-off') ? 12000 : 2500);
+  });
 })();
