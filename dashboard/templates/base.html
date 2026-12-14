@@ -13,27 +13,9 @@
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
-  <button type="button" class="rs-bg-mode-btn" id="rsBgModeBtn" title="Background mode — lower CPU/RAM/battery" aria-label="Toggle background mode">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-  </button>
-  <div class="rs-dock-veil" id="rsDockVeil" aria-hidden="true"></div>
+  <div class="rs-honeycomb" aria-hidden="true"></div>
   {% block body %}{% endblock %}
-  <script>
-  (function(){
-    var btn = document.getElementById('rsBgModeBtn');
-    function apply(on){
-      document.body.classList.toggle('rs-bg-mode', !!on);
-      if (btn) btn.classList.toggle('active', !!on);
-      try { localStorage.setItem('rs_bg_mode', on ? '1' : '0'); } catch(e){}
-      window.RS_BG_MODE = !!on;
-      window.dispatchEvent(new CustomEvent('rs-bg-mode', { detail: { on: !!on } }));
-    }
-    var saved = false;
-    try { saved = localStorage.getItem('rs_bg_mode') === '1'; } catch(e){}
-    apply(saved);
-    if (btn) btn.addEventListener('click', function(){ apply(!document.body.classList.contains('rs-bg-mode')); });
-  })();
-  </script>
+  <div class="rs-dock-veil" id="rsDockVeil" aria-hidden="true"></div>
   {% block scripts %}{% endblock %}
 </body>
 </html>
