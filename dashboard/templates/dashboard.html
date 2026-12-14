@@ -214,6 +214,7 @@
   function setExpanded(on) {
     if (!dock) return;
     dock.classList.toggle('expanded', !!on);
+    document.body.classList.toggle('rs-dock-expanded', !!on);
     if (toggleBtn) toggleBtn.textContent = on ? 'Collapse' : 'Expand';
   }
 
@@ -232,9 +233,7 @@
   if (clearBtn) {
     clearBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (body) {
-        body.innerHTML = '<div class="term-line term-system">Console cleared.</div>';
-      }
+      if (body) body.innerHTML = '<div class="term-line term-system">Console cleared.</div>';
       if (preview) preview.innerHTML = '<span>ready</span> — waiting for command';
       if (led) led.className = 'led';
     });
@@ -293,8 +292,7 @@
   function tickClock() {
     var el = document.getElementById('deckClock');
     if (!el) return;
-    var d = new Date();
-    el.textContent = d.toLocaleTimeString('en-GB', { hour12: false });
+    el.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
   }
   tickClock();
   setInterval(tickClock, 1000);
