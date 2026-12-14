@@ -14,27 +14,59 @@
       <div class="rs-topstrip-title">Command <span>Center</span></div>
       <div class="rs-topstrip-actions">
         <div class="rs-clock-pill" id="deckClock">--:--:--</div>
-        <span class="rs-user-chip-name" style="font-family:var(--font-mono);font-size:0.72rem;color:rgba(255,255,255,0.55)">{{ user }}</span>
+        <span class="rs-user-chip-name" style="font-family:var(--font-mono);font-size:0.68rem;color:rgba(255,255,255,0.5)">{{ user }}</span>
       </div>
     </div>
 
     <div class="rs-content">
       <div class="rs-cc-shell" style="padding:0;max-width:none">
+
         <div class="rs-cc-headbar">
           <div>
-            <div class="rs-cc-kicker">Rocky Shield v5 · malware intel + live defense</div>
+            <div class="rs-cc-kicker">Rocky Shield v5.1 · offline local defense</div>
             <h1>COMMAND <span>CENTER</span></h1>
-            <p class="rs-cc-sub">Real-time elimination · YARA/hash reputation · live threat feed</p>
+            <p class="rs-cc-sub">Live posture · real-time elimination · operator control</p>
+          </div>
+        </div>
+
+        <div class="rs-diag-strip" id="rsDiagStrip">
+          <div class="rs-diag-card">
+            <div class="label">CPU</div>
+            <div class="value" id="rsCpuVal">—</div>
+            <div class="sub" id="rsCpuSub">load</div>
+            <div class="bar"><i id="rsCpuBar"></i></div>
+          </div>
+          <div class="rs-diag-card">
+            <div class="label">Memory</div>
+            <div class="value" id="rsRamVal">—</div>
+            <div class="sub" id="rsRamSub">used</div>
+            <div class="bar"><i id="rsRamBar"></i></div>
+          </div>
+          <div class="rs-diag-card">
+            <div class="label">Storage</div>
+            <div class="value" id="rsDiskVal">—</div>
+            <div class="sub" id="rsDiskSub">volume</div>
+            <div class="bar"><i id="rsDiskBar"></i></div>
+          </div>
+          <div class="rs-diag-card">
+            <div class="label">Network</div>
+            <div class="value" id="rsNetVal">—</div>
+            <div class="sub" id="rsNetSub">connectivity</div>
+          </div>
+          <div class="rs-diag-card">
+            <div class="label">Health</div>
+            <div class="value" id="rsHealthScore">{{ health_score or 95 }}</div>
+            <div class="sub" id="rsHealthSub">composite</div>
           </div>
         </div>
 
         <div class="rs-cc-hero">
           <section class="rs-cc-card">
             <div class="rs-cc-kicker">System posture</div>
-            <div class="rs-cc-title">Health & protection</div>
+            <div class="rs-cc-title">Protection state</div>
             <div class="rs-cc-score-row">
-              <div class="rs-cc-score" id="rsHealthScore">{{ health_score or 95 }}</div>
-              <div class="rs-cc-score-meta">Composite health score<br/>Load, alerts, and live eliminations</div>
+              <div class="rs-cc-score" id="rsHeroScore">{{ health_score or 95 }}</div>
+              <div class="rs-cc-score-meta">Armed status &amp;<br/>live eliminations</div>
             </div>
             <div class="rs-cc-pill-row">
               <span class="rs-cc-pill"><span class="dot {% if monitor %}on{% endif %}" id="rsMonDot"></span><span id="rsMonLabel">{% if monitor %}Monitor ON{% else %}Monitor OFF{% endif %}</span></span>
@@ -45,14 +77,14 @@
 
           <section class="rs-cc-card">
             <div class="rs-cc-kicker">Operator actions</div>
-            <div class="rs-cc-title">Sweep & eliminate</div>
+            <div class="rs-cc-title">Sweep &amp; eliminate</div>
             <div class="rs-cc-actions">
-              <button type="button" class="rs-cc-action primary" onclick="runCmd('shield quick')"><strong>Quick Sweep</strong><em>Processes + network</em></button>
-              <button type="button" class="rs-cc-action primary" onclick="runCmd('shield')"><strong>Full Malware Sweep</strong><em>Deep engine scan</em></button>
-              <button type="button" class="rs-cc-action" onclick="runCmd('shield start')"><strong>Arm Monitor</strong><em>Real-time loop</em></button>
-              <button type="button" class="rs-cc-action" onclick="runCmd('shield autokill on')"><strong>Enable Auto-Kill</strong><em>Eliminate on detect</em></button>
-              <button type="button" class="rs-cc-action" onclick="runIntelScan()"><strong>Intel Scan</strong><em>YARA + hash reputation</em></button>
-              <button type="button" class="rs-cc-action" onclick="runCmd('shield proc')"><strong>Process Hunt</strong><em>Suspicious tools</em></button>
+              <button type="button" class="rs-cc-action primary" data-cmd="shield quick"><strong>Quick Sweep</strong><em>Processes + network</em></button>
+              <button type="button" class="rs-cc-action primary" data-cmd="shield"><strong>Full Sweep</strong><em>Deep 8-layer scan</em></button>
+              <button type="button" class="rs-cc-action" data-cmd="shield start"><strong>Arm Monitor</strong><em>Real-time agent</em></button>
+              <button type="button" class="rs-cc-action" data-cmd="shield autokill on"><strong>Enable Auto-Kill</strong><em>Eliminate on detect</em></button>
+              <button type="button" class="rs-cc-action" id="btnIntelScan"><strong>Intel Scan</strong><em>YARA + reputation</em></button>
+              <button type="button" class="rs-cc-action" data-cmd="shield proc"><strong>Process Hunt</strong><em>Suspicious tools</em></button>
             </div>
           </section>
 
@@ -60,7 +92,7 @@
             <div class="rs-cc-kicker">Threat intelligence</div>
             <div class="rs-cc-title">Live threat level</div>
             <div class="rs-cc-threat-level LOW" id="rsThreatLevel">LOW</div>
-            <div class="rs-cc-score-meta" style="margin-top:8px">Score <strong id="rsThreatScore">0</strong> · detections + severity</div>
+            <div class="rs-cc-score-meta" style="margin-top:6px">Score <strong id="rsThreatScore">0</strong></div>
             <div class="rs-cc-meter"><span id="rsThreatMeterFill" style="width:12%"></span></div>
             <div class="rs-cc-pill-row">
               <span class="rs-cc-pill">{{ alert_count }} alerts</span>
@@ -81,14 +113,29 @@
 
           <section class="rs-cc-card">
             <div class="rs-cc-kicker">Telemetry</div>
-            <div class="rs-cc-title">System resources</div>
+            <div class="rs-cc-title">Resources &amp; integrity</div>
             <div class="rs-cc-metrics">
-              <div class="rs-cc-metric"><div class="k">CPU</div><div class="v" id="rsCpuVal">—</div><div class="bar"><i id="rsCpuBar"></i></div></div>
-              <div class="rs-cc-metric"><div class="k">Memory</div><div class="v" id="rsRamVal">—</div><div class="bar"><i id="rsRamBar"></i></div></div>
-              <div class="rs-cc-metric"><div class="k">Disk</div><div class="v" id="rsDiskVal">—</div><div class="bar"><i id="rsDiskBar"></i></div></div>
-              <div class="rs-cc-metric"><div class="k">Integrity</div><div class="v" style="font-size:0.95rem">{% if integrity and integrity.has_baseline %}{{ integrity.hash_count }} hashes{% else %}No baseline{% endif %}</div></div>
+              <div class="rs-cc-metric">
+                <div class="k">CPU</div>
+                <div class="v" id="rsCpuVal2">—</div>
+                <div class="bar"><i id="rsCpuBar2"></i></div>
+              </div>
+              <div class="rs-cc-metric">
+                <div class="k">Memory</div>
+                <div class="v" id="rsRamVal2">—</div>
+                <div class="bar"><i id="rsRamBar2"></i></div>
+              </div>
+              <div class="rs-cc-metric">
+                <div class="k">Disk</div>
+                <div class="v" id="rsDiskVal2">—</div>
+                <div class="bar"><i id="rsDiskBar2"></i></div>
+              </div>
+              <div class="rs-cc-metric">
+                <div class="k">Integrity</div>
+                <div class="v" style="font-size:0.9rem">{% if integrity and integrity.has_baseline %}{{ integrity.hash_count }} hashes{% else %}No baseline{% endif %}</div>
+              </div>
             </div>
-            <div class="whitelist-section rs-whitelist-v2" style="margin-top:16px">
+            <div class="whitelist-section rs-whitelist-v2">
               <label class="whitelist-label" for="authToolInput">Whitelist trusted tool</label>
               <div class="whitelist-input-group">
                 <input type="text" class="whitelist-input" id="authToolInput" placeholder="e.g. nmap" autocomplete="off"/>
@@ -98,13 +145,16 @@
           </section>
         </div>
 
-        <div class="rs-scan-strip" id="rsScanStrip" role="status" aria-live="polite" style="margin-top:16px">
+        <div class="rs-scan-strip" id="rsScanStrip" role="status" aria-live="polite" style="margin-top:12px">
           <div class="rs-scan-strip-inner">
             <div class="rs-scan-strip-head">
-              <div class="rs-scan-strip-title"><span class="rs-scan-dot" id="rsScanStripDot" aria-hidden="true"></span><span id="rsScanStripLabel">Ready</span></div>
+              <div class="rs-scan-strip-title">
+                <span class="rs-scan-dot" id="rsScanStripDot" aria-hidden="true"></span>
+                <span id="rsScanStripLabel">Ready</span>
+              </div>
               <button type="button" class="rs-scan-strip-toggle" id="rsScanStripToggle" aria-expanded="false">Show details</button>
             </div>
-            <div class="rs-scan-strip-msg" id="rsScanStripMsg">Arm monitor + auto-kill for continuous elimination. Use Full Sweep or Intel Scan for deeper malware identification.</div>
+            <div class="rs-scan-strip-msg" id="rsScanStripMsg">Arm monitor + auto-kill for continuous elimination. Use Full Sweep or Intel Scan for deeper identification.</div>
             <div class="rs-scan-strip-body" id="rsScanStripBody">
               <div class="rs-scan-strip-summary" id="rsScanStripSummary"></div>
               <div class="rs-scan-strip-reco" id="rsScanStripReco"></div>
@@ -112,9 +162,9 @@
           </div>
         </div>
 
-        <footer class="rs-dash-footer" style="margin-top:22px">
+        <footer class="rs-dash-footer">
           <div class="rs-dash-footer-inner">
-            <span class="rs-dash-footer-brand">Rocky Shield v5</span>
+            <span class="rs-dash-footer-brand">Rocky Shield v5.1</span>
             <span class="rs-dash-footer-sep">·</span>
             <span class="rs-dash-footer-co">Great Turbinez Inc</span>
             <span class="rs-dash-footer-sep">·</span>
@@ -125,6 +175,26 @@
     </div>
   </div>
 </div>
+
+<div class="rs-term-dock" id="rsTermDock" aria-label="Command terminal">
+  <div class="rs-term-dock-bar" id="rsTermDockBar">
+    <div class="rs-term-dock-title">
+      <span class="led" id="rsTermLed"></span>
+      <span>TERMINAL</span>
+    </div>
+    <div class="rs-term-dock-cmd" id="rsTermCmdPreview">
+      <span>ready</span> — click any action to stream output here
+    </div>
+    <div class="rs-term-dock-actions">
+      <button type="button" class="rs-term-dock-btn" id="rsTermClear" title="Clear">Clear</button>
+      <button type="button" class="rs-term-dock-btn" id="rsTermToggle" title="Expand / collapse">Expand</button>
+    </div>
+  </div>
+  <div class="rs-term-dock-body" id="actionOutputDash">
+    <div class="term-line term-system">Rocky Shield console online.</div>
+    <div class="term-line term-muted">Actions on the Command Center stream here. Monitor + auto-kill recommended for continuous defense.</div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -132,20 +202,102 @@
 <script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
 <script src="{{ url_for('static', filename='js/command_center.js') }}"></script>
 <script>
-window.runIntelScan = async function(){
-  var pill = document.getElementById('rsIntelPill');
-  if (pill) pill.textContent = 'Scanning…';
-  try {
-    var r = await fetch('/api/intel/scan', { method: 'POST', credentials: 'same-origin' });
-    var j = await r.json();
-    if (pill) pill.textContent = (j.hits ? j.hits.length : 0) + ' intel hits';
-    var msg = document.getElementById('rsScanStripMsg');
-    var sum = document.getElementById('rsScanStripSummary');
-    if (msg) msg.textContent = 'Intel scan complete. YARA engine: ' + (j.yara_engine ? 'active' : 'heuristic fallback');
-    if (sum) sum.textContent = JSON.stringify(j, null, 2);
-  } catch (e) {
-    if (pill) pill.textContent = 'Intel error';
+(function () {
+  var dock = document.getElementById('rsTermDock');
+  var bar = document.getElementById('rsTermDockBar');
+  var toggleBtn = document.getElementById('rsTermToggle');
+  var clearBtn = document.getElementById('rsTermClear');
+  var led = document.getElementById('rsTermLed');
+  var preview = document.getElementById('rsTermCmdPreview');
+  var body = document.getElementById('actionOutputDash');
+
+  function setExpanded(on) {
+    if (!dock) return;
+    dock.classList.toggle('expanded', !!on);
+    if (toggleBtn) toggleBtn.textContent = on ? 'Collapse' : 'Expand';
   }
-};
+
+  if (bar) {
+    bar.addEventListener('click', function (e) {
+      if (e.target.closest('.rs-term-dock-btn')) return;
+      setExpanded(!dock.classList.contains('expanded'));
+    });
+  }
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setExpanded(!dock.classList.contains('expanded'));
+    });
+  }
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (body) {
+        body.innerHTML = '<div class="term-line term-system">Console cleared.</div>';
+      }
+      if (preview) preview.innerHTML = '<span>ready</span> — waiting for command';
+      if (led) led.className = 'led';
+    });
+  }
+
+  window.rsTermDockPrepare = function (cmd) {
+    setExpanded(true);
+    if (preview) preview.innerHTML = '<span>$</span> ' + (cmd || 'command');
+    if (led) led.className = 'led busy';
+  };
+  window.rsTermDockDone = function (ok) {
+    if (led) led.className = ok === false ? 'led' : 'led live';
+    setTimeout(function () {
+      if (led && !led.classList.contains('busy')) led.className = 'led live';
+    }, 1200);
+  };
+
+  document.querySelectorAll('[data-cmd]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var cmd = btn.getAttribute('data-cmd');
+      if (!cmd) return;
+      if (typeof window.rsTermDockPrepare === 'function') window.rsTermDockPrepare(cmd);
+      if (typeof runCmd === 'function') runCmd(cmd);
+    });
+  });
+
+  var intelBtn = document.getElementById('btnIntelScan');
+  if (intelBtn) {
+    intelBtn.addEventListener('click', async function () {
+      if (typeof window.rsTermDockPrepare === 'function') window.rsTermDockPrepare('intel scan');
+      var pill = document.getElementById('rsIntelPill');
+      if (pill) pill.textContent = 'Scanning…';
+      try {
+        var r = await fetch('/api/intel/scan', { method: 'POST', credentials: 'same-origin' });
+        var j = await r.json();
+        if (pill) pill.textContent = (j.hits ? j.hits.length : 0) + ' intel hits';
+        var msg = document.getElementById('rsScanStripMsg');
+        var sum = document.getElementById('rsScanStripSummary');
+        if (msg) msg.textContent = 'Intel scan complete. YARA engine: ' + (j.yara_engine ? 'active' : 'heuristic fallback');
+        if (sum) sum.textContent = JSON.stringify(j, null, 2);
+        if (body) {
+          var line = document.createElement('div');
+          line.className = 'term-line term-system';
+          line.textContent = 'Intel scan finished — ' + (j.hits ? j.hits.length : 0) + ' hit(s)';
+          body.appendChild(line);
+          body.scrollTop = body.scrollHeight;
+        }
+        if (typeof window.rsTermDockDone === 'function') window.rsTermDockDone(true);
+      } catch (e) {
+        if (pill) pill.textContent = 'Intel error';
+        if (typeof window.rsTermDockDone === 'function') window.rsTermDockDone(false);
+      }
+    });
+  }
+
+  function tickClock() {
+    var el = document.getElementById('deckClock');
+    if (!el) return;
+    var d = new Date();
+    el.textContent = d.toLocaleTimeString('en-GB', { hour12: false });
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+})();
 </script>
 {% endblock %}
