@@ -1,32 +1,28 @@
-/* ROCKY SHIELD v5.1 — Live command center telemetry + threat feed + dock sync */
+/* Rocky Shield — Command Center live layer */
 (function () {
   function $(id) { return document.getElementById(id); }
-
   function setText(id, value) {
     var el = $(id);
-    if (el) {
-      el.textContent = value;
-      el.classList.add('tick');
-      setTimeout(function () { el.classList.remove('tick'); }, 220);
-    }
+    if (el) el.textContent = value;
   }
-
   function setWidth(id, pct) {
     var el = $(id);
-    if (el) el.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    if (!el) return;
+    var n = Math.max(0, Math.min(100, Number(pct) || 0));
+    el.style.width = n + '%';
   }
-
   function severityClass(sev) {
     sev = String(sev || 'info').toLowerCase();
-    if (sev === 'critical' || sev === 'high' || sev === 'medium' || sev === 'low' || sev === 'info') return sev;
-    return 'info';
+    if (sev === 'critical' || sev === 'high') return 'HIGH';
+    if (sev === 'medium' || sev === 'warn') return 'MED';
+    return 'LOW';
   }
 
   function renderEvents(events) {
     var feed = $('rsThreatFeed');
     if (!feed) return;
     if (!events || !events.length) {
-      feed.innerHTML = '<div class="rs-cc-empty">No live threats. Monitor is watching.</div>';
+      feed.innerHTML = '<div class="rs-cc-empty">No active threats. Realtime agent is watching.</div>';
       return;
     }
     feed.innerHTML = events.map(function (e) {
@@ -39,10 +35,10 @@
         '<article class="rs-cc-event">' +
           '<span class="rs-cc-sev ' + sev + '">' + sev + '</span>' +
           '<div class="rs-cc-event-body">' +
-            '<strong>' + summary + '</strong>' +
-            '<span>' + meta + (ts ? (' · ' + ts) : '') + '</span>' +
+            '<strong>' + action.toUpperCase() + ' — ' + summary + '</strong>' +
+            '<span>' + meta + '</span>' +
           '</div>' +
-          '<span class="rs-cc-sev ' + sev + '">' + action + '</span>' +
+          '<time>' + ts + '</time>' +
         '</article>'
       );
     }).join('');
@@ -73,27 +69,35 @@
     setText('rsArmedLabel', (mon && ak) ? 'Protection ARMED' : 'Protection passive');
 
     var sideMon = $('rsSideMon');
-    var sideAk = $('rsSideAk');
     if (sideMon) {
       sideMon.textContent = mon ? 'ON' : 'OFF';
       sideMon.className = mon ? 'on' : 'off';
     }
+    var sideAk = $('rsSideAk');
     if (sideAk) {
       sideAk.textContent = ak ? 'ARMED' : 'OFF';
       sideAk.className = ak ? 'on' : 'off';
     }
 
-    var liveLbl = $('rsLiveLabel');
-    if (liveLbl) liveLbl.textContent = mon ? 'LIVE' : 'HALTED';
-
-    document.body.classList.toggle('rs-power-off', !mon);
     var pwr = $('rsShieldPowerBtn');
     if (pwr) {
       pwr.classList.toggle('rs-power-on', mon);
       pwr.classList.toggle('rs-power-off', !mon);
+      pwr.title = mon ? 'Shield ON — click to stop monitor' : 'Shield OFF — click to start monitor';
     }
-    if (!mon && window.rsSetLiveInterval) window.rsSetLiveInterval(window.RS_BG_MODE ? 20000 : 12000);
-    if (mon && window.rsSetLiveInterval) window.rsSetLiveInterval(window.RS_BG_MODE ? 10000 : 2500);
+
+    if (typeof window.rsSetShieldPowerClass === 'function') {
+      window.rsSetShieldPowerClass(mon);
+    }
+
+    var live = $('rsLiveDot');
+    if (live) live.className = 'rs-live-dot' + (mon ? '' : ' off');
+    var liveLbl = $('rsLiveLabel');
+    if (liveLbl) liveLbl.textContent = mon ? 'LIVE' : 'HALTED';
+    var pulse = $('rsLivePulse');
+    if (pulse) pulse.className = 'pulse' + (mon ? '' : ' off');
+    var chip = $('rsLiveChipText');
+    if (chip) chip.textContent = mon ? 'LIVE' : 'IDLE';
 
     renderEvents(data.events || []);
   }
@@ -118,88 +122,48 @@
     setWidth('rsRamBar2', ram);
     setWidth('rsDiskBar2', disk);
 
-    if (m.memory_used && m.memory_total) {
-      setText('rsRamSub', m.memory_used + ' / ' + m.memory_total);
-    } else {
-      setText('rsRamSub', 'used');
+    if (typeof m.process_count !== 'undefined') {
+      setText('rsProcVal', String(m.process_count));
+      setText('rsProcSub', 'active');
     }
-    if (m.disk_used && m.disk_total) {
-      setText('rsDiskSub', m.disk_used + ' / ' + m.disk_total);
-    } else {
-      setText('rsDiskSub', 'volume');
+    if (typeof m.load_1m !== 'undefined' && m.load_1m !== null) {
+      setText('rsLoadVal', String(m.load_1m));
     }
-
-    var netEl = $('rsNetVal');
-    var netSub = $('rsNetSub');
-    if (netEl) {
-      if (m.offline === true) {
-        netEl.textContent = 'OFF';
-        if (netSub) netSub.textContent = 'air-gapped';
-      } else {
-        netEl.textContent = 'ON';
-        if (netSub) netSub.textContent = 'local';
-      }
+    if (m.uptime_seconds) {
+      var s = m.uptime_seconds;
+      var d = Math.floor(s / 86400);
+      var h = Math.floor((s % 86400) / 3600);
+      var mi = Math.floor((s % 3600) / 60);
+      setText('rsUpVal', d > 0 ? (d + 'd ' + h + 'h') : (h + 'h ' + mi + 'm'));
+    }
+    if (m.network_recv != null) {
+      var mb = (Number(m.network_recv) / (1024 * 1024)).toFixed(1);
+      setText('rsNetVal', mb + 'MB');
+      setText('rsNetSub', 'recv total');
     }
 
-    var procs = m.process_count || m.processes || m.proc_count;
-    if (procs != null) {
-      setText('rsProcVal', String(procs));
-      setText('rsProcLive', String(procs));
-      setText('rsProcLiveSub', 'processes');
+    if (m.memory_used_gb != null && m.memory_total_gb != null) {
+      setText('rsRamSub', m.memory_used_gb + ' / ' + m.memory_total_gb + ' GB');
     }
+  }
 
-    var health = 100;
-    if (cpu > 85) health -= 18; else if (cpu > 70) health -= 10; else if (cpu > 55) health -= 5;
-    if (ram > 92) health -= 18; else if (ram > 80) health -= 10; else if (ram > 65) health -= 5;
-    if (disk > 95) health -= 12; else if (disk > 88) health -= 6;
-    health = Math.max(0, Math.min(100, health));
-    setText('rsHealthScore', String(health));
-    setText('rsHeroScore', String(health));
-    setText('rsHealthSub', health >= 85 ? 'stable' : (health >= 65 ? 'elevated' : 'stressed'));
+  async function fetchJSON(url) {
+    var r = await fetch(url, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
   }
 
   async function tick() {
     try {
-      var postureRes = await fetch('/api/posture', { credentials: 'same-origin' });
-      if (postureRes.ok) applyPosture(await postureRes.json());
+      var posture = await fetchJSON('/api/posture');
+      applyPosture(posture);
     } catch (e) {}
     try {
-      var metricsRes = await fetch('/api/metrics', { credentials: 'same-origin' });
-      if (metricsRes.ok) applyMetrics(await metricsRes.json());
+      var metrics = await fetchJSON('/api/metrics');
+      applyMetrics(metrics);
     } catch (e) {}
   }
 
-  var stripToggle = $('rsScanStripToggle');
-  if (stripToggle) {
-    stripToggle.addEventListener('click', function () {
-      var strip = $('rsScanStrip');
-      if (!strip) return;
-      var open = strip.classList.toggle('expanded');
-      stripToggle.textContent = open ? 'Hide details' : 'Show details';
-      stripToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-  }
-
-  var liveTimer = null;
-  var liveMs = document.body.classList.contains('rs-eco') || window.RS_BG_MODE ? 8000 : 2500;
-
-  function startLive(ms) {
-    liveMs = ms || liveMs;
-    if (liveTimer) clearInterval(liveTimer);
-    tick();
-    liveTimer = setInterval(tick, liveMs);
-  }
-
-  window.rsSetLiveInterval = function (ms) {
-    startLive(ms || 2500);
-  };
-  window.rsRefreshPosture = tick;
-
-  startLive(liveMs);
-
-  window.addEventListener('rs-bg-mode', function (ev) {
-    var on = ev && ev.detail && ev.detail.on;
-    if (on) startLive(12000);
-    else startLive(document.body.classList.contains('rs-power-off') ? 12000 : 2500);
-  });
+  tick();
+  setInterval(tick, 3000);
 })();
