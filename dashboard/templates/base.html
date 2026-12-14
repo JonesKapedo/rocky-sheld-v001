@@ -9,10 +9,32 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/immersive.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-fix.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/atmosphere.css') }}"/>
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  <div class="rs-honeycomb" aria-hidden="true"></div>
   {% block body %}{% endblock %}
+  <script>
+  (function(){
+    try {
+      if (localStorage.getItem('rs_eco') === '1') document.body.classList.add('rs-eco');
+    } catch(e){}
+    window.rsToggleEco = function(){
+      document.body.classList.toggle('rs-eco');
+      var on = document.body.classList.contains('rs-eco');
+      try { localStorage.setItem('rs_eco', on ? '1' : '0'); } catch(e){}
+      if (typeof window.rsSetLiveInterval === 'function') {
+        window.rsSetLiveInterval(on ? 8000 : 2500);
+      }
+      return on;
+    };
+    window.rsSetShieldPowerClass = function(on){
+      document.body.classList.toggle('rs-shield-off', !on);
+    };
+  })();
+  </script>
+  <script src="{{ url_for('static', filename='js/platform.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
