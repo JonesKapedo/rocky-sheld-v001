@@ -1,11 +1,31 @@
 """Register Rocky Shield v5 API routes onto the existing Flask app."""
 import os
-from flask import jsonify, session, request
+import subprocess
+from flask import jsonify, session, request, render_template
 
-from engine import recent_threat_events, system_posture, threat_level, append_threat_event
+from engine import (
+    recent_threat_events,
+    system_posture,
+    threat_level,
+    append_threat_event,
+    monitor_running,
+    autokill_on,
+)
 
 
 def register(app):
+    @app.route('/widget')
+    def widget_page():
+        if 'user' not in session and not _skip():
+            return jsonify({'error': 'Unauthorized'}), 401
+        return render_template(
+            'widget.html',
+            user=session.get('user', 'operator'),
+            monitor=monitor_running(),
+            autokill=autokill_on(),
+            page='widget',
+        )
+
     @app.route('/api/posture')
     def api_posture():
         if 'user' not in session and not _skip():
@@ -26,6 +46,64 @@ def register(app):
         if 'user' not in session and not _skip():
             return jsonify({'error': 'Unauthorized'}), 401
         return jsonify(threat_level())
+
+    @app.route('/api/widget/state')
+    def api_widget_state():
+        if 'user' not in session and not _skip():
+            return jsonify({'error': 'Unauthorized'}), 401
+        tl = threat_level()
+        health = max(0, min(100, 100 - int(tl.get('score') or 0)))
+        return jsonify({
+            'monitor': monitor_running(),
+            'autokill': autokill_on(),
+            'health': health,
+            'threat': tl,
+            'kills': len(recent_threat_events(30)),
+        })
+
+    @app.route('/api/widget/action', methods=['POST'])
+    def api_widget_action():
+        if 'user' not in session and not _skip():
+            return jsonify({'error': 'Unauthorized'}), 401
+        data = request.get_json(silent=True) or {}
+        action = (data.get('action') or '').strip()
+        allowed = {
+            'shield quick',
+            'shield',
+            'shield start',
+            'shield stop',
+            'shield autokill on',
+            'shield autokill off',
+            'shield status',
+        }
+        if action not in allowed:
+            return jsonify({'ok': False, 'error': 'action not allowed'}), 400
+        script = os.path.expanduser('~/.rocky-shield/rockyshield.sh')
+        if not os.path.isfile(script):
+            # repo-relative fallback
+            here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            cand = os.path.join(here, 'rockyshield.sh')
+            if os.path.isfile(cand):
+                script = cand
+        try:
+            parts = action.split()
+            # shield quick → rockyshield.sh quick
+            args = [script] + parts[1:]
+            subprocess.Popen(
+                args,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            append_threat_event({
+                'severity': 'info',
+                'action': 'widget',
+                'category': 'control',
+                'summary': f'Widget action: {action}',
+            })
+            return jsonify({'ok': True, 'action': action})
+        except Exception as e:
+            return jsonify({'ok': False, 'error': str(e)}), 500
 
     @app.route('/api/intel/status')
     def api_intel_status():
@@ -56,7 +134,6 @@ def register(app):
                             candidates.append(fp)
                 except Exception:
                     pass
-        # Optional explicit path
         path = request.args.get('path') or (request.json or {}).get('path') if request.is_json else None
         if path and os.path.exists(path):
             candidates.insert(0, path)

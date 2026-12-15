@@ -1,0 +1,13 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Widget — Quick Scan
+set -e
+SHIELD="${HOME}/.rocky-shield/rockyshield.sh"
+if [ ! -x "$SHIELD" ]; then
+  echo "Rocky Shield not installed. Run bash install.sh first."
+  sleep 3
+  exit 1
+fi
+echo "[Rocky Shield] Quick Scan…"
+bash "$SHIELD" quick
+echo "Done."
+sleep 2

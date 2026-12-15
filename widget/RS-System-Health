@@ -1,0 +1,45 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Widget — System health / threat snapshot
+SHIELD_DIR="${HOME}/.rocky-shield"
+PID_FILE="$SHIELD_DIR/monitor.pid"
+AK="$SHIELD_DIR/autokill.enabled"
+JSONL="$SHIELD_DIR/logs/threats.jsonl"
+
+mon=OFF
+if [ -f "$PID_FILE" ]; then
+  pid=$(cat "$PID_FILE" 2>/dev/null || true)
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then mon=ON; fi
+fi
+ak=OFF
+[ -f "$AK" ] && ak=ARMED
+
+kills=0
+[ -f "$SHIELD_DIR/logs/kills.log" ] && kills=$(wc -l < "$SHIELD_DIR/logs/kills.log" | tr -d ' ')
+
+# crude threat score from last events
+crit=0; high=0
+if [ -f "$JSONL" ]; then
+  crit=$(tail -n 40 "$JSONL" 2>/dev/null | grep -c '"severity": "critical"' || true)
+  high=$(tail -n 40 "$JSONL" 2>/dev/null | grep -c '"severity": "high"' || true)
+fi
+score=$((crit * 35 + high * 18))
+[ "$score" -gt 100 ] && score=100
+health=$((100 - score))
+
+echo "════════════════════════════════"
+echo "  ROCKY SHIELD · SYSTEM HEALTH"
+echo "════════════════════════════════"
+echo "  Health:     ${health}%"
+echo "  Monitor:    $mon"
+echo "  Auto-kill:  $ak"
+echo "  Kill log:   $kills"
+echo "  Threat pts: $score"
+if [ "$health" -lt 100 ]; then
+  echo ""
+  echo "  Degraded — recommend:"
+  echo "  · RS-Monitor-Toggle (if OFF)"
+  echo "  · RS-Autokill-Toggle (if DISARMED)"
+  echo "  · RS-Quick-Scan"
+fi
+echo "════════════════════════════════"
+sleep 4

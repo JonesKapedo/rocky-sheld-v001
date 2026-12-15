@@ -1,4 +1,3 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Termux:Widget shortcut — Tap to run shield scan
-# Place in ~/.shortcuts/ for Termux:Widget app
+# Legacy name — prefer RS-Quick-Scan
 $HOME/.rocky-shield/rockyshield.sh full
