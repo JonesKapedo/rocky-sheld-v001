@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Rocky Shield — Widget{% endblock %}
+{% block body_class %}rs-app-body{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/widget.css') }}">
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+<style>
+  .rs-widget-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; background: #050505; }
+  .rs-widget-page h1 { font-family: var(--font-display); font-size: 0.85rem; letter-spacing: 0.2em; color: rgba(255,255,255,0.55); margin-bottom: 18px; text-transform: uppercase; }
+  .rs-widget-page h1 span { color: var(--rs-gold-bright, #d4af37); }
+  .rs-widget-page .hint { margin-top: 18px; max-width: 420px; text-align: center; font-family: var(--font-mono); font-size: 0.65rem; color: rgba(255,255,255,0.4); line-height: 1.5; }
+  .rs-widget-page a { color: #d4af37; }
+</style>
+{% endblock %}
+{% block body %}
+<div class="rs-widget-page">
+  <h1>Rocky <span>Shield</span> Widget</h1>
+  {% include '_y_widget.html' %}
+  <p class="hint">Y-core controls: Quick Scan · ARM Autokill · Monitor ignition · System Health.<br>
+  Open full <a href="/dashboard">Command Center</a> · Termux users: see <code>widget/</code> install script.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
+<script src="{{ url_for('static', filename='js/widget.js') }}"></script>
+{% endblock %}

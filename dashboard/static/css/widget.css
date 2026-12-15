@@ -1,0 +1,257 @@
+/* ROCKY SHIELD — Y-formation energy widget */
+
+.rs-y-widget {
+  --y-gold: #d4af37;
+  --y-gold-bright: #ffe566;
+  --y-green: #00ff88;
+  --y-red: #ff4d6a;
+  --y-cyan: #4cc9f0;
+  --y-muted: rgba(255,255,255,0.45);
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  aspect-ratio: 1 / 1.05;
+  min-height: 320px;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(212,175,55,0.08), transparent 60%),
+    linear-gradient(165deg, rgba(18,18,18,0.95), rgba(6,6,6,0.98));
+  border: 1px solid rgba(212,175,55,0.22);
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,0.5),
+    0 20px 50px rgba(0,0,0,0.45),
+    inset 0 1px 0 rgba(255,255,255,0.04);
+  overflow: hidden;
+  user-select: none;
+}
+
+.rs-y-widget.rs-y-live {
+  border-color: rgba(0,255,136,0.35);
+  box-shadow:
+    0 0 28px rgba(0,255,136,0.12),
+    0 20px 50px rgba(0,0,0,0.45),
+    inset 0 0 40px rgba(0,255,136,0.04);
+}
+
+.rs-y-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Y nervous system */
+.rs-y-nerves path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: rgba(120,120,120,0.35);
+  stroke-width: 2.2;
+  transition: stroke 0.45s ease, filter 0.45s ease, opacity 0.45s ease;
+}
+
+.rs-y-widget.rs-y-live .rs-y-nerves path {
+  stroke: url(#rsYNerveGrad);
+  filter: drop-shadow(0 0 6px rgba(0,255,136,0.55));
+  animation: rsNervePulse 2.4s ease-in-out infinite;
+}
+
+.rs-y-widget:not(.rs-y-live) .rs-y-nerves path {
+  opacity: 0.35;
+  stroke-dasharray: 6 8;
+}
+
+@keyframes rsNervePulse {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+
+/* Energy arcs that form a shield silhouette */
+.rs-y-energy path {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.25;
+  transition: opacity 0.5s ease, stroke 0.5s ease;
+}
+
+.rs-y-widget.rs-y-live .rs-y-energy path {
+  opacity: 0.85;
+  stroke: url(#rsYEnergyGrad);
+  filter: drop-shadow(0 0 8px rgba(212,175,55,0.45));
+  animation: rsEnergyFlow 3.2s linear infinite;
+  stroke-dasharray: 12 18;
+}
+
+.rs-y-widget:not(.rs-y-live) .rs-y-energy path {
+  stroke: rgba(100,100,100,0.35);
+  stroke-dasharray: none;
+}
+
+@keyframes rsEnergyFlow {
+  to { stroke-dashoffset: -60; }
+}
+
+/* Nodes */
+.rs-y-node {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 96px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #fff;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rs-y-node:focus-visible .rs-y-orb {
+  outline: 2px solid var(--y-gold-bright);
+  outline-offset: 3px;
+}
+
+.rs-y-label {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.72);
+  text-shadow: 0 1px 0 rgba(0,0,0,0.8);
+  white-space: nowrap;
+}
+
+.rs-y-orb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255,255,255,0.12), transparent 45%),
+    linear-gradient(160deg, rgba(30,30,30,0.95), rgba(8,8,8,0.98));
+  border: 1.5px solid rgba(212,175,55,0.4);
+  box-shadow:
+    0 0 0 4px rgba(0,0,0,0.35),
+    0 8px 20px rgba(0,0,0,0.4);
+  transition: transform 0.25s cubic-bezier(0.22,1,0.36,1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.rs-y-node:hover .rs-y-orb {
+  transform: translateY(-3px) scale(1.06);
+  border-color: var(--y-gold-bright);
+  box-shadow:
+    0 0 22px rgba(212,175,55,0.35),
+    0 10px 24px rgba(0,0,0,0.45);
+}
+
+.rs-y-orb svg {
+  width: 28px;
+  height: 28px;
+  stroke: var(--y-gold);
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rs-y-meta {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  color: var(--y-muted);
+  min-height: 1em;
+}
+
+/* Positions — Y posture */
+.rs-y-node-scan   { top: 8%;  left: 6%; }
+.rs-y-node-autokill { top: 8%;  right: 6%; left: auto; }
+.rs-y-node-core   { top: 38%; left: 50%; transform: translateX(-50%); width: 110px; }
+.rs-y-node-health { bottom: 7%; left: 50%; transform: translateX(-50%); width: 110px; }
+
+.rs-y-node-core .rs-y-orb {
+  width: 78px;
+  height: 78px;
+  border-width: 2px;
+}
+.rs-y-node-core .rs-y-orb svg { width: 36px; height: 36px; }
+
+/* State modifiers */
+.rs-y-node.is-on .rs-y-orb {
+  border-color: rgba(0,255,136,0.65);
+  box-shadow: 0 0 20px rgba(0,255,136,0.28), 0 8px 20px rgba(0,0,0,0.4);
+}
+.rs-y-node.is-on .rs-y-orb svg { stroke: var(--y-green); }
+.rs-y-node.is-on .rs-y-meta { color: var(--y-green); }
+
+.rs-y-node.is-warn .rs-y-orb {
+  border-color: rgba(255,180,0,0.7);
+}
+.rs-y-node.is-warn .rs-y-orb svg { stroke: #ffb400; }
+.rs-y-node.is-warn .rs-y-meta { color: #ffb400; }
+
+.rs-y-node.is-danger .rs-y-orb {
+  border-color: rgba(255,77,106,0.75);
+  box-shadow: 0 0 18px rgba(255,77,106,0.3);
+}
+.rs-y-node.is-danger .rs-y-orb svg { stroke: var(--y-red); }
+.rs-y-node.is-danger .rs-y-meta { color: var(--y-red); }
+
+.rs-y-node.is-busy .rs-y-orb {
+  animation: rsOrbBusy 0.9s ease-in-out infinite;
+}
+@keyframes rsOrbBusy {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+.rs-y-titlebar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-family: var(--font-display, Orbitron, sans-serif);
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.4);
+  pointer-events: none;
+}
+.rs-y-titlebar span { color: var(--y-gold); }
+
+.rs-y-footer {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.52rem;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.32);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* Compact embed on dashboard */
+.rs-y-widget-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 8px;
+}
+
+@media (max-width: 520px) {
+  .rs-y-node { width: 84px; }
+  .rs-y-orb { width: 54px; height: 54px; }
+  .rs-y-node-core .rs-y-orb { width: 66px; height: 66px; }
+  .rs-y-label { font-size: 0.5rem; letter-spacing: 0.1em; }
+}

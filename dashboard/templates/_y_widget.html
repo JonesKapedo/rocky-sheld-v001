@@ -1,0 +1,79 @@
+<div class="rs-y-widget-wrap">
+  <div class="rs-y-widget {% if monitor %}rs-y-live{% endif %}" id="rsYWidget" role="group" aria-label="Rocky Shield control widget">
+    <div class="rs-y-titlebar">Rocky <span>Shield</span> · Y-core</div>
+
+    <svg class="rs-y-canvas" viewBox="0 0 400 420" aria-hidden="true">
+      <defs>
+        <linearGradient id="rsYNerveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#00ff88"/>
+          <stop offset="50%" stop-color="#d4af37"/>
+          <stop offset="100%" stop-color="#4cc9f0"/>
+        </linearGradient>
+        <linearGradient id="rsYEnergyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffe566"/>
+          <stop offset="55%" stop-color="#d4af37"/>
+          <stop offset="100%" stop-color="#00ff88"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Outer energy waves → shield silhouette -->
+      <g class="rs-y-energy">
+        <path d="M200 36 C 310 70, 338 150, 330 230 C 320 320, 260 372, 200 396 C 140 372, 80 320, 70 230 C 62 150, 90 70, 200 36 Z"/>
+        <path d="M200 58 C 288 88, 312 150, 306 228 C 298 300, 250 346, 200 366 C 150 346, 102 300, 94 228 C 88 150, 112 88, 200 58 Z" opacity="0.7"/>
+        <path d="M200 88 C 262 110, 278 160, 274 222 C 270 278, 236 312, 200 328 C 164 312, 130 278, 126 222 C 122 160, 138 110, 200 88 Z" opacity="0.55"/>
+      </g>
+
+      <!-- Y nervous system: TL → center → bottom, and center → TR -->
+      <g class="rs-y-nerves">
+        <path d="M78 95 L200 195"/>
+        <path d="M322 95 L200 195"/>
+        <path d="M200 195 L200 330"/>
+        <!-- micro branches -->
+        <path d="M140 145 L168 170" opacity="0.7"/>
+        <path d="M260 145 L232 170" opacity="0.7"/>
+        <path d="M200 250 L200 290" opacity="0.7"/>
+      </g>
+    </svg>
+
+    <!-- Top-left: Quick Scan -->
+    <button type="button" class="rs-y-node rs-y-node-scan" id="rsYScan" title="Run quick scan">
+      <span class="rs-y-label">Quick Scan</span>
+      <span class="rs-y-orb" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/><path d="M8 11h6"/><path d="M11 8v6"/></svg>
+      </span>
+      <span class="rs-y-meta" id="rsYScanMeta">sweep</span>
+    </button>
+
+    <!-- Top-right: Autokill -->
+    <button type="button" class="rs-y-node rs-y-node-autokill" id="rsYAutokill" title="Toggle auto-kill">
+      <span class="rs-y-label">ARM Autokill</span>
+      <span class="rs-y-orb" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+      </span>
+      <span class="rs-y-meta" id="rsYAutokillMeta">{% if autokill %}ARMED{% else %}DISARMED{% endif %}</span>
+    </button>
+
+    <!-- Center: Monitor ignition -->
+    <button type="button" class="rs-y-node rs-y-node-core {% if monitor %}is-on{% endif %}" id="rsYCore" title="Start / stop realtime monitor">
+      <span class="rs-y-label">Monitor</span>
+      <span class="rs-y-orb" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v6c0 5.2-3.4 9-8 10.5C7.4 22.5 4 18.7 4 13.5v-6L12 3z"/><circle cx="12" cy="13" r="2.2" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <span class="rs-y-meta" id="rsYCoreMeta">{% if monitor %}MONITOR ON{% else %}MONITOR OFF{% endif %}</span>
+    </button>
+
+    <!-- Bottom: System health -->
+    <button type="button" class="rs-y-node rs-y-node-health" id="rsYHealth" title="System health — tap to respond if degraded">
+      <span class="rs-y-label">System Health</span>
+      <span class="rs-y-orb" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 12h3l2-5 3 10 2-6 2 3h6"/><circle cx="12" cy="12" r="10" opacity="0.35"/></svg>
+      </span>
+      <span class="rs-y-meta"><span id="rsYHealthVal">—</span> · <span id="rsYHealthMeta">…</span></span>
+    </button>
+
+    <div class="rs-y-footer">
+      <span id="rsYFootL">{% if monitor %}nerves LIVE{% else %}nerves idle{% endif %}</span>
+      <span id="rsYFootR">local</span>
+    </div>
+  </div>
+</div>
