@@ -2,7 +2,6 @@
 {% block title %}Rocky Shield — Command Center{% endblock %}
 {% block body_class %}rs-app-body{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/widget.css') }}">
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 {% endblock %}
 
@@ -27,14 +26,13 @@
       <div class="rs-cc-shell" style="padding:0;max-width:none">
         <div class="rs-cc-headbar">
           <div>
-            <div class="rs-cc-kicker">Rocky Shield v5.2 · Y-core widget</div>
+            <div class="rs-cc-kicker">Rocky Shield v5.2 · offline local defense</div>
             <h1>COMMAND <span>CENTER</span></h1>
-            <p class="rs-cc-sub">Y-formation control · live nerves · real-time elimination</p>
+            <p class="rs-cc-sub">Live posture · real-time elimination · operator control</p>
           </div>
         </div>
 
         {% include "_dash_diag.html" %}
-        {% include "_y_widget.html" %}
 
         <div class="rs-cc-hero">
           <section class="rs-cc-card">
@@ -105,7 +103,7 @@
 <div class="rs-term-dock" id="rsTermDock" aria-label="Command terminal">
   <div class="rs-term-dock-bar" id="rsTermDockBar">
     <div class="rs-term-dock-title"><span class="led" id="rsTermLed"></span><span>TERMINAL</span></div>
-    <div class="rs-term-dock-cmd" id="rsTermCmdPreview"><span>ready</span> — Y-widget actions stream here</div>
+    <div class="rs-term-dock-cmd" id="rsTermCmdPreview"><span>ready</span></div>
     <div class="rs-term-dock-actions">
       <button type="button" class="rs-term-dock-btn" id="rsTermClear">Clear</button>
       <button type="button" class="rs-term-dock-btn" id="rsTermToggle">Expand</button>
@@ -121,7 +119,6 @@
 <script src="{{ url_for('static', filename='js/deck.js') }}"></script>
 <script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
 <script src="{{ url_for('static', filename='js/command_center.js') }}"></script>
-<script src="{{ url_for('static', filename='js/widget.js') }}"></script>
 <script>
 (function () {
   var dock = document.getElementById('rsTermDock');
@@ -153,9 +150,6 @@
     setExpanded(true);
     if (preview) preview.innerHTML = '<span>$</span> ' + (cmd || 'command');
     if (led) led.className = 'led busy';
-  };
-  window.rsTermDockDone = function (ok) {
-    if (led) led.className = ok === false ? 'led' : 'led live';
   };
   document.querySelectorAll('[data-cmd]').forEach(function (btn) {
     btn.addEventListener('click', function () {

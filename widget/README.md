@@ -1,52 +1,62 @@
-# Rocky Shield — Widget pack
+# Rocky Shield — Standalone desktop widget
 
-Cross-platform control surface for **Termux**, **Ubuntu**, and **WSL**.
+A **floating always-on-top popup** for Quick Scan, ARM Autokill, Monitor start/stop, and System Health.
 
-## What you get
-
-### 1. Dashboard Y-core widget (all platforms)
-When the GUI is running (`bash run_gui.sh`), open:
-
-- Command Center: embeds the **Y-formation** widget
-- Standalone: `http://127.0.0.1:5000/widget`
-
-Layout (Y posture):
+It does **not** open the full Command Center. It talks directly to `~/.rocky-shield/rockyshield.sh`.
 
 ```
-  [Quick Scan]                 [ARM Autokill]
-                 \             /
-                  \           /
-                   [ Monitor ]
-                        |
-                 [System Health]
+  [Quick Scan]              [ARM Autokill]
+           \                /
+            \              /
+             [  Monitor  ]
+                   |
+           [ System Health ]
 ```
 
-- **Nerves** (Y lines) animate when monitor is ON, idle when OFF
-- **Energy arcs** form a shield silhouette around the nodes
-- **System Health** = `100 − threat score` (tap when low to auto-respond)
+Y-nerves light up when the monitor is running.
 
-### 2. Termux:Widget (Android home screen)
-Install [Termux:Widget](https://github.com/termux/termux-widget) from **F-Droid** (same source as Termux).
+---
+
+## Ubuntu / WSL (graphical)
+
+```bash
+# dependency
+sudo apt install python3-tk
+
+# run popup
+bash widget/run_desktop_widget.sh
+
+# optional: app menu + login autostart
+bash widget/install_desktop_launcher.sh
+```
+
+**WSL2:** needs WSLg (Windows 11) or another X server so `DISPLAY` is set.
+
+Pin stays on top by default (📌 in the title bar toggles it). Drag the title bar to move. × closes only the widget.
+
+---
+
+## Termux (no X11)
+
+Use **Termux:Widget** home-screen shortcuts (same four actions):
 
 ```bash
 bash widget/install_termux_widget.sh
 ```
 
-This copies scripts into `~/.shortcuts/`:
+Install Termux:Widget from F-Droid, add the widget, pick `RS-*` scripts.
 
-| Shortcut | Action |
-|----------|--------|
-| `RS-Quick-Scan` | `shield quick` |
-| `RS-Autokill-Toggle` | arm / disarm auto-kill |
-| `RS-Monitor-Toggle` | start / stop realtime agent |
-| `RS-System-Health` | print health + threat summary |
+---
 
-Then: long-press home screen → **Widgets** → **Termux:Widget** → pick a script.
+## Privileges
 
-### 3. Ubuntu / WSL desktop launcher
-```bash
-bash widget/install_desktop_launcher.sh
-```
-Adds `~/.local/share/applications/rocky-shield-widget.desktop` that opens the browser widget page (GUI must be running).
+- The **popup itself** only needs a normal user graphical session (always-on-top does not require root).
+- **Monitor / auto-kill / scan** use your existing `shield` scripts under `~/.rocky-shield/`.
+- If you want stronger process control, run scans/monitor with whatever elevation you already use for Rocky Shield — the widget only invokes those same commands.
 
-WSL tip: start the dashboard, then open the Windows browser at `http://127.0.0.1:5000/widget`.
+---
+
+## Not in the dashboard
+
+The full web UI no longer embeds this widget. Full UI: `bash run_gui.sh`.  
+Popup only: `bash widget/run_desktop_widget.sh`.
