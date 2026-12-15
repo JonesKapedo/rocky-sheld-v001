@@ -25,7 +25,7 @@
     <a href="/dashboard" class="rs-side-brand" style="padding:0">
       <div>
         <div class="rs-side-brand-text"><span>ROCKY</span> SHIELD</div>
-        <div class="rs-side-brand-sub">v5.1 · local</div>
+        <div class="rs-side-brand-sub">v5.2 · Y-core</div>
       </div>
     </a>
   </div>
@@ -34,6 +34,10 @@
     <a class="rs-side-link {% if page == 'dashboard' %}active{% endif %}" href="/dashboard" data-nav>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
       Dash
+    </a>
+    <a class="rs-side-link {% if page == 'widget' %}active{% endif %}" href="/widget" data-nav>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><path d="M5.6 5.6l2.8 2.8"/><path d="M15.6 15.6l2.8 2.8"/><path d="M18.4 5.6l-2.8 2.8"/><path d="M8.4 15.6l-2.8 2.8"/></svg>
+      Widget
     </a>
     <a class="rs-side-link {% if page == 'processes' %}active{% endif %}" href="/processes" data-nav>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -90,7 +94,11 @@
         s.emit('run_command', { command: cmd });
       } catch (err) { console.warn('shield toggle socket failed', err); }
     } else {
-      console.warn('runCmd unavailable');
+      fetch('/api/widget/action', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: cmd })
+      }).catch(function(){});
     }
     if (on) {
       pwr.classList.remove('rs-power-on');
@@ -106,6 +114,7 @@
       sideMon.textContent = on ? 'OFF' : 'ON';
       sideMon.className = on ? 'off' : 'on';
     }
+    if (typeof window.rsYWidgetRefresh === 'function') setTimeout(window.rsYWidgetRefresh, 900);
   }
   function bind(){
     var pwr = document.getElementById('rsShieldPowerBtn');

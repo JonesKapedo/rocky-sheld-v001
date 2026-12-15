@@ -2,6 +2,7 @@
 {% block title %}Rocky Shield — Command Center{% endblock %}
 {% block body_class %}rs-app-body{% endblock %}
 {% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/widget.css') }}">
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 {% endblock %}
 
@@ -16,7 +17,7 @@
         <div class="rs-live-chip" title="Realtime agent"><span class="pulse" id="rsLivePulse"></span><span id="rsLiveChipText">LIVE</span></div>
         <div class="rs-clock-pill" id="deckClock">--:--:--</div>
         <span class="rs-user-chip-name" style="font-family:var(--font-mono);font-size:0.68rem;color:rgba(255,255,255,0.5)">{{ user }}</span>
-        <button type="button" class="rs-bg-mode" id="rsBgModeBtn" title="Background mode — lower CPU &amp; battery use">
+        <button type="button" class="rs-bg-mode" id="rsBgModeBtn" title="Background mode">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12l7 7 7-7"/></svg>
         </button>
       </div>
@@ -24,16 +25,16 @@
 
     <div class="rs-content">
       <div class="rs-cc-shell" style="padding:0;max-width:none">
-
         <div class="rs-cc-headbar">
           <div>
-            <div class="rs-cc-kicker">Rocky Shield v5.1 · offline local defense</div>
+            <div class="rs-cc-kicker">Rocky Shield v5.2 · Y-core widget</div>
             <h1>COMMAND <span>CENTER</span></h1>
-            <p class="rs-cc-sub">Live posture · real-time elimination · operator control</p>
+            <p class="rs-cc-sub">Y-formation control · live nerves · real-time elimination</p>
           </div>
         </div>
 
         {% include "_dash_diag.html" %}
+        {% include "_y_widget.html" %}
 
         <div class="rs-cc-hero">
           <section class="rs-cc-card">
@@ -55,7 +56,7 @@
             <div class="rs-cc-title">Sweep &amp; eliminate</div>
             <div class="rs-cc-actions">
               <button type="button" class="rs-cc-action primary" data-cmd="shield quick"><strong>Quick Sweep</strong><em>Processes + network</em></button>
-              <button type="button" class="rs-cc-action primary" data-cmd="shield"><strong>Full Sweep</strong><em>Deep 8-layer scan</em></button>
+              <button type="button" class="rs-cc-action primary" data-cmd="shield"><strong>Full Sweep</strong><em>Deep scan</em></button>
               <button type="button" class="rs-cc-action" data-cmd="shield start"><strong>Arm Monitor</strong><em>Real-time agent</em></button>
               <button type="button" class="rs-cc-action" data-cmd="shield autokill on"><strong>Enable Auto-Kill</strong><em>Eliminate on detect</em></button>
               <button type="button" class="rs-cc-action" id="btnIntelScan"><strong>Intel Scan</strong><em>YARA + reputation</em></button>
@@ -85,7 +86,6 @@
               <div class="rs-cc-empty">Connecting to live threat feed…</div>
             </div>
           </section>
-
           <section class="rs-cc-card">
             <div class="rs-cc-kicker">Telemetry</div>
             <div class="rs-cc-title">Resources &amp; integrity</div>
@@ -95,33 +95,8 @@
               <div class="rs-cc-metric"><div class="k">Disk</div><div class="v" id="rsDiskVal2">—</div><div class="bar"><i id="rsDiskBar2"></i></div></div>
               <div class="rs-cc-metric"><div class="k">Integrity</div><div class="v" style="font-size:0.9rem">{% if integrity and integrity.has_baseline %}{{ integrity.hash_count }} hashes{% else %}No baseline{% endif %}</div></div>
             </div>
-            <div class="whitelist-section rs-whitelist-v2">
-              <label class="whitelist-label" for="authToolInput">Whitelist trusted tool</label>
-              <div class="whitelist-input-group">
-                <input type="text" class="whitelist-input" id="authToolInput" placeholder="e.g. nmap" autocomplete="off"/>
-                <button type="button" class="whitelist-btn" onclick="authorizeFromInput()" aria-label="Authorize tool">→</button>
-              </div>
-            </div>
           </section>
         </div>
-
-        <div class="rs-scan-strip" id="rsScanStrip" role="status" aria-live="polite" style="margin-top:12px">
-          <div class="rs-scan-strip-inner">
-            <div class="rs-scan-strip-head">
-              <div class="rs-scan-strip-title">
-                <span class="rs-scan-dot" id="rsScanStripDot" aria-hidden="true"></span>
-                <span id="rsScanStripLabel">Ready</span>
-              </div>
-              <button type="button" class="rs-scan-strip-toggle" id="rsScanStripToggle" aria-expanded="false">Show details</button>
-            </div>
-            <div class="rs-scan-strip-msg" id="rsScanStripMsg">Arm monitor + auto-kill for continuous elimination. Use Full Sweep or Intel Scan for deeper identification.</div>
-            <div class="rs-scan-strip-body" id="rsScanStripBody">
-              <div class="rs-scan-strip-summary" id="rsScanStripSummary"></div>
-              <div class="rs-scan-strip-reco" id="rsScanStripReco"></div>
-            </div>
-          </div>
-        </div>
-
       </div>
     </div>
   </div>
@@ -129,21 +104,15 @@
 
 <div class="rs-term-dock" id="rsTermDock" aria-label="Command terminal">
   <div class="rs-term-dock-bar" id="rsTermDockBar">
-    <div class="rs-term-dock-title">
-      <span class="led" id="rsTermLed"></span>
-      <span>TERMINAL</span>
-    </div>
-    <div class="rs-term-dock-cmd" id="rsTermCmdPreview">
-      <span>ready</span> — click any action to stream output here
-    </div>
+    <div class="rs-term-dock-title"><span class="led" id="rsTermLed"></span><span>TERMINAL</span></div>
+    <div class="rs-term-dock-cmd" id="rsTermCmdPreview"><span>ready</span> — Y-widget actions stream here</div>
     <div class="rs-term-dock-actions">
-      <button type="button" class="rs-term-dock-btn" id="rsTermClear" title="Clear">Clear</button>
-      <button type="button" class="rs-term-dock-btn" id="rsTermToggle" title="Expand / collapse">Expand</button>
+      <button type="button" class="rs-term-dock-btn" id="rsTermClear">Clear</button>
+      <button type="button" class="rs-term-dock-btn" id="rsTermToggle">Expand</button>
     </div>
   </div>
   <div class="rs-term-dock-body" id="actionOutputDash">
     <div class="term-line term-system">Rocky Shield console online.</div>
-    <div class="term-line term-muted">Actions on the Command Center stream here.</div>
   </div>
 </div>
 {% endblock %}
@@ -152,6 +121,7 @@
 <script src="{{ url_for('static', filename='js/deck.js') }}"></script>
 <script src="{{ url_for('static', filename='js/terminal.js') }}"></script>
 <script src="{{ url_for('static', filename='js/command_center.js') }}"></script>
+<script src="{{ url_for('static', filename='js/widget.js') }}"></script>
 <script>
 (function () {
   var dock = document.getElementById('rsTermDock');
@@ -161,35 +131,24 @@
   var led = document.getElementById('rsTermLed');
   var preview = document.getElementById('rsTermCmdPreview');
   var body = document.getElementById('actionOutputDash');
-
   function setExpanded(on) {
     if (!dock) return;
     dock.classList.toggle('expanded', !!on);
     document.body.classList.toggle('rs-dock-expanded', !!on);
     if (toggleBtn) toggleBtn.textContent = on ? 'Collapse' : 'Expand';
   }
-
-  if (bar) {
-    bar.addEventListener('click', function (e) {
-      if (e.target.closest('.rs-term-dock-btn')) return;
-      setExpanded(!dock.classList.contains('expanded'));
-    });
-  }
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      setExpanded(!dock.classList.contains('expanded'));
-    });
-  }
-  if (clearBtn) {
-    clearBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (body) body.innerHTML = '<div class="term-line term-system">Console cleared.</div>';
-      if (preview) preview.innerHTML = '<span>ready</span> — waiting for command';
-      if (led) led.className = 'led';
-    });
-  }
-
+  if (bar) bar.addEventListener('click', function (e) {
+    if (e.target.closest('.rs-term-dock-btn')) return;
+    setExpanded(!dock.classList.contains('expanded'));
+  });
+  if (toggleBtn) toggleBtn.addEventListener('click', function (e) {
+    e.stopPropagation(); setExpanded(!dock.classList.contains('expanded'));
+  });
+  if (clearBtn) clearBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (body) body.innerHTML = '<div class="term-line term-system">Console cleared.</div>';
+    if (led) led.className = 'led';
+  });
   window.rsTermDockPrepare = function (cmd) {
     setExpanded(true);
     if (preview) preview.innerHTML = '<span>$</span> ' + (cmd || 'command');
@@ -198,71 +157,29 @@
   window.rsTermDockDone = function (ok) {
     if (led) led.className = ok === false ? 'led' : 'led live';
   };
-
   document.querySelectorAll('[data-cmd]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var cmd = btn.getAttribute('data-cmd');
       if (!cmd) return;
-      if (typeof window.rsTermDockPrepare === 'function') window.rsTermDockPrepare(cmd);
+      if (window.rsTermDockPrepare) window.rsTermDockPrepare(cmd);
       if (typeof runCmd === 'function') runCmd(cmd);
     });
   });
-
   var intelBtn = document.getElementById('btnIntelScan');
-  if (intelBtn) {
-    intelBtn.addEventListener('click', async function () {
-      if (typeof window.rsTermDockPrepare === 'function') window.rsTermDockPrepare('intel scan');
+  if (intelBtn) intelBtn.addEventListener('click', async function () {
+    if (window.rsTermDockPrepare) window.rsTermDockPrepare('intel scan');
+    try {
+      var r = await fetch('/api/intel/scan', { method: 'POST', credentials: 'same-origin' });
+      var j = await r.json();
       var pill = document.getElementById('rsIntelPill');
-      if (pill) pill.textContent = 'Scanning…';
-      try {
-        var r = await fetch('/api/intel/scan', { method: 'POST', credentials: 'same-origin' });
-        var j = await r.json();
-        if (pill) pill.textContent = (j.hits ? j.hits.length : 0) + ' intel hits';
-        if (typeof window.rsTermDockDone === 'function') window.rsTermDockDone(true);
-      } catch (e) {
-        if (pill) pill.textContent = 'Intel error';
-        if (typeof window.rsTermDockDone === 'function') window.rsTermDockDone(false);
-      }
-    });
-  }
-
+      if (pill) pill.textContent = (j.hits ? j.hits.length : 0) + ' intel hits';
+    } catch (e) {}
+  });
   function tickClock() {
     var el = document.getElementById('deckClock');
-    if (!el) return;
-    el.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    if (el) el.textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
   }
-  tickClock();
-  setInterval(tickClock, 1000);
-
-  var bgBtn = document.getElementById('rsBgModeBtn');
-  async function refreshBgMode() {
-    try {
-      var r = await fetch('/api/background_mode', { credentials: 'same-origin' });
-      var j = await r.json();
-      if (bgBtn) bgBtn.classList.toggle('active', !!j.enabled);
-    } catch (e) {}
-  }
-  if (bgBtn) {
-    bgBtn.addEventListener('click', async function () {
-      var on = !bgBtn.classList.contains('active');
-      try {
-        await fetch('/api/background_mode', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: on })
-        });
-        bgBtn.classList.toggle('active', on);
-        if (typeof window.rsTermDockPrepare === 'function') {
-          window.rsTermDockPrepare(on ? 'background mode ON' : 'background mode OFF');
-        }
-        var pwr = document.getElementById('rsShieldPowerBtn');
-        if (pwr && pwr.classList.contains('rs-power-on') && typeof runCmd === 'function') {
-          runCmd('shield restart');
-        }
-      } catch (e) { console.warn(e); }
-    });
-  }
-  refreshBgMode();
+  tickClock(); setInterval(tickClock, 1000);
 })();
 </script>
 {% endblock %}
