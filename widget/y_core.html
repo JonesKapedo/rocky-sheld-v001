@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Rocky Shield Y-Core</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:transparent;overflow:hidden;font-family:'JetBrains Mono',ui-monospace,monospace;user-select:none}
+body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:radial-gradient(ellipse at 50% 40%,#12100a 0%,#050505 70%)}
+.chrome{position:fixed;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:linear-gradient(180deg,rgba(20,20,20,.95),rgba(8,8,8,.9));border-bottom:1px solid rgba(212,175,55,.2);-webkit-app-region:drag;z-index:50}
+.chrome .title{font-family:Orbitron,sans-serif;font-size:.58rem;letter-spacing:.2em;color:rgba(255,255,255,.45);text-transform:uppercase}
+.chrome .title span{color:#d4af37}
+.chrome .acts{display:flex;gap:6px;-webkit-app-region:no-drag}
+.chrome button{width:22px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:rgba(255,255,255,.55);cursor:pointer;font-size:11px}
+.chrome button:hover{color:#fff;border-color:rgba(212,175,55,.4)}
+.rs-y-widget{--y-gold:#d4af37;--y-gold-bright:#ffe566;--y-green:#00ff88;--y-red:#ff4d6a;--y-cyan:#4cc9f0;--y-muted:rgba(255,255,255,.45);position:relative;width:min(380px,92vw);aspect-ratio:1/1.08;margin-top:28px;border-radius:22px;background:radial-gradient(ellipse 70% 55% at 50% 42%,rgba(212,175,55,.1),transparent 60%),linear-gradient(165deg,rgba(18,18,18,.98),rgba(5,5,5,.99));border:1px solid rgba(212,175,55,.28);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 24px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden}
+.rs-y-widget.rs-y-live{border-color:rgba(0,255,136,.4);box-shadow:0 0 32px rgba(0,255,136,.14),0 24px 60px rgba(0,0,0,.55),inset 0 0 50px rgba(0,255,136,.05)}
+.rs-y-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rs-y-nerves path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke:rgba(120,120,120,.35);stroke-width:2.2;transition:stroke .45s,filter .45s,opacity .45s}
+.rs-y-widget.rs-y-live .rs-y-nerves path{stroke:url(#rsYNerveGrad);filter:drop-shadow(0 0 6px rgba(0,255,136,.55));animation:rsNervePulse 2.4s ease-in-out infinite}
+.rs-y-widget:not(.rs-y-live) .rs-y-nerves path{opacity:.35;stroke-dasharray:6 8}
+@keyframes rsNervePulse{0%,100%{opacity:.75}50%{opacity:1}}
+.rs-y-energy path{fill:none;stroke-width:1.6;stroke-linecap:round;opacity:.22;transition:opacity .5s,stroke .5s}
+.rs-y-widget.rs-y-live .rs-y-energy path{opacity:.9;stroke:url(#rsYEnergyGrad);filter:drop-shadow(0 0 8px rgba(212,175,55,.5));animation:rsEnergyFlow 3.2s linear infinite;stroke-dasharray:12 18}
+.rs-y-widget:not(.rs-y-live) .rs-y-energy path{stroke:rgba(100,100,100,.35)}
+@keyframes rsEnergyFlow{to{stroke-dashoffset:-60}}
+.rs-y-node{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;width:96px;background:transparent;border:none;cursor:pointer;color:#fff;padding:0}
+.rs-y-label{font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.72);text-shadow:0 1px 0 rgba(0,0,0,.8);white-space:nowrap}
+.rs-y-orb{position:relative;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.14),transparent 45%),linear-gradient(160deg,rgba(30,30,30,.95),rgba(8,8,8,.98));border:1.5px solid rgba(212,175,55,.45);box-shadow:0 0 0 4px rgba(0,0,0,.35),0 8px 20px rgba(0,0,0,.45);transition:transform .25s cubic-bezier(.22,1,.36,1),border-color .25s,box-shadow .25s}
+.rs-y-node:hover .rs-y-orb{transform:translateY(-3px) scale(1.07);border-color:var(--y-gold-bright);box-shadow:0 0 24px rgba(212,175,55,.4),0 10px 24px rgba(0,0,0,.45)}
+.rs-y-orb svg{width:28px;height:28px;stroke:var(--y-gold);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rs-y-meta{font-size:.62rem;letter-spacing:.06em;color:var(--y-muted);min-height:1em}
+.rs-y-node-scan{top:9%;left:5%}
+.rs-y-node-autokill{top:9%;right:5%;left:auto}
+.rs-y-node-core{top:38%;left:50%;transform:translateX(-50%);width:112px}
+.rs-y-node-health{bottom:8%;left:50%;transform:translateX(-50%);width:112px}
+.rs-y-node-core .rs-y-orb{width:80px;height:80px;border-width:2px}
+.rs-y-node-core .rs-y-orb svg{width:36px;height:36px}
+.rs-y-node.is-on .rs-y-orb{border-color:rgba(0,255,136,.7);box-shadow:0 0 22px rgba(0,255,136,.32),0 8px 20px rgba(0,0,0,.4)}
+.rs-y-node.is-on .rs-y-orb svg{stroke:var(--y-green)}
+.rs-y-node.is-on .rs-y-meta{color:var(--y-green)}
+.rs-y-node.is-warn .rs-y-orb{border-color:rgba(255,180,0,.75)}
+.rs-y-node.is-warn .rs-y-orb svg{stroke:#ffb400}
+.rs-y-node.is-warn .rs-y-meta{color:#ffb400}
+.rs-y-node.is-danger .rs-y-orb{border-color:rgba(255,77,106,.8);box-shadow:0 0 18px rgba(255,77,106,.35)}
+.rs-y-node.is-danger .rs-y-orb svg{stroke:var(--y-red)}
+.rs-y-node.is-danger .rs-y-meta{color:var(--y-red)}
+.rs-y-node.is-busy .rs-y-orb{animation:rsOrbBusy .9s ease-in-out infinite}
+@keyframes rsOrbBusy{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.rs-y-titlebar{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;font-family:Orbitron,sans-serif;font-size:.62rem;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.38);pointer-events:none}
+.rs-y-titlebar span{color:var(--y-gold)}
+.rs-y-footer{position:absolute;bottom:12px;left:14px;right:14px;z-index:3;display:flex;justify-content:space-between;font-size:.52rem;letter-spacing:.08em;color:rgba(255,255,255,.3);text-transform:uppercase;pointer-events:none}
+.toast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);border:1px solid rgba(212,175,55,.35);color:#d4af37;font-size:.65rem;padding:6px 12px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="chrome">
+  <div class="title">Rocky <span>Shield</span> · desktop</div>
+  <div class="acts">
+    <button type="button" id="btnPin" title="Pin">P</button>
+    <button type="button" id="btnMin" title="Minimize">-</button>
+    <button type="button" id="btnClose" title="Close">x</button>
+  </div>
+</div>
+<div class="rs-y-widget" id="rsYWidget" role="group">
+  <div class="rs-y-titlebar">Rocky <span>Shield</span> · Y-core</div>
+  <svg class="rs-y-canvas" viewBox="0 0 400 420" aria-hidden="true">
+    <defs>
+      <linearGradient id="rsYNerveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#00ff88"/><stop offset="50%" stop-color="#d4af37"/><stop offset="100%" stop-color="#4cc9f0"/>
+      </linearGradient>
+      <linearGradient id="rsYEnergyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#ffe566"/><stop offset="55%" stop-color="#d4af37"/><stop offset="100%" stop-color="#00ff88"/>
+      </linearGradient>
+    </defs>
+    <g class="rs-y-energy">
+      <path d="M200 36 C 310 70, 338 150, 330 230 C 320 320, 260 372, 200 396 C 140 372, 80 320, 70 230 C 62 150, 90 70, 200 36 Z"/>
+      <path d="M200 58 C 288 88, 312 150, 306 228 C 298 300, 250 346, 200 366 C 150 346, 102 300, 94 228 C 88 150, 112 88, 200 58 Z" opacity="0.7"/>
+      <path d="M200 88 C 262 110, 278 160, 274 222 C 270 278, 236 312, 200 328 C 164 312, 130 278, 126 222 C 122 160, 138 110, 200 88 Z" opacity="0.55"/>
+    </g>
+    <g class="rs-y-nerves">
+      <path d="M78 95 L200 195"/><path d="M322 95 L200 195"/><path d="M200 195 L200 330"/>
+      <path d="M140 145 L168 170" opacity="0.7"/><path d="M260 145 L232 170" opacity="0.7"/><path d="M200 250 L200 290" opacity="0.7"/>
+    </g>
+  </svg>
+  <button type="button" class="rs-y-node rs-y-node-scan" id="rsYScan">
+    <span class="rs-y-label">Quick Scan</span>
+    <span class="rs-y-orb"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/><path d="M8 11h6"/><path d="M11 8v6"/></svg></span>
+    <span class="rs-y-meta" id="rsYScanMeta">sweep</span>
+  </button>
+  <button type="button" class="rs-y-node rs-y-node-autokill" id="rsYAutokill">
+    <span class="rs-y-label">ARM Autokill</span>
+    <span class="rs-y-orb"><svg viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg></span>
+    <span class="rs-y-meta" id="rsYAutokillMeta">—</span>
+  </button>
+  <button type="button" class="rs-y-node rs-y-node-core" id="rsYCore">
+    <span class="rs-y-label">Monitor</span>
+    <span class="rs-y-orb"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v6c0 5.2-3.4 9-8 10.5C7.4 22.5 4 18.7 4 13.5v-6L12 3z"/><circle cx="12" cy="13" r="2.2" fill="currentColor" stroke="none"/></svg></span>
+    <span class="rs-y-meta" id="rsYCoreMeta">—</span>
+  </button>
+  <button type="button" class="rs-y-node rs-y-node-health" id="rsYHealth">
+    <span class="rs-y-label">System Health</span>
+    <span class="rs-y-orb"><svg viewBox="0 0 24 24"><path d="M3 12h3l2-5 3 10 2-6 2 3h6"/><circle cx="12" cy="12" r="10" opacity="0.35"/></svg></span>
+    <span class="rs-y-meta"><span id="rsYHealthVal">—</span> · <span id="rsYHealthMeta">…</span></span>
+  </button>
+  <div class="rs-y-footer"><span id="rsYFootL">nerves idle</span><span id="rsYFootR">popup</span></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+  var API=location.origin;
+  function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},1800)}
+  function setState(el,st){if(!el)return;el.classList.remove('is-on','is-warn','is-danger','is-busy');if(st)el.classList.add(st)}
+  async function action(name){try{var r=await fetch(API+'/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:name})});var j=await r.json();toast(j.message||name);setTimeout(refresh,700)}catch(e){toast('action failed')}}
+  async function refresh(){try{var r=await fetch(API+'/state');var s=await r.json();var root=document.getElementById('rsYWidget');root.classList.toggle('rs-y-live',!!s.monitor);var core=document.getElementById('rsYCore');setState(core,s.monitor?'is-on':null);document.getElementById('rsYCoreMeta').textContent=s.monitor?'MONITOR ON':'MONITOR OFF';var ak=document.getElementById('rsYAutokill');setState(ak,s.autokill?'is-on':null);document.getElementById('rsYAutokillMeta').textContent=(s.autokill?'ARMED':'DISARMED')+' · '+(s.kills||0);var hp=s.health!=null?s.health:100;document.getElementById('rsYHealthVal').textContent=hp+'%';document.getElementById('rsYHealthMeta').textContent='THREAT '+(s.threat_level||'LOW');var hNode=document.getElementById('rsYHealth');if(hp>=85)setState(hNode,'is-on');else if(hp>=55)setState(hNode,'is-warn');else setState(hNode,'is-danger');document.getElementById('rsYFootL').textContent=s.monitor?'nerves LIVE':'nerves idle';document.getElementById('rsYFootR').textContent=(s.ts||'').slice(11,19)||'local'}catch(e){}}
+  document.getElementById('rsYScan').onclick=function(){setState(this,'is-busy');action('quick');var self=this;setTimeout(function(){setState(self,null)},1200)};
+  document.getElementById('rsYAutokill').onclick=function(){action(this.classList.contains('is-on')?'autokill_off':'autokill_on')};
+  document.getElementById('rsYCore').onclick=function(){action(this.classList.contains('is-on')?'stop':'start')};
+  document.getElementById('rsYHealth').onclick=function(){var v=parseInt(document.getElementById('rsYHealthVal').textContent,10);if(v<100)action('respond');else refresh()};
+  document.getElementById('btnClose').onclick=function(){fetch(API+'/quit',{method:'POST'}).catch(function(){});try{window.close()}catch(e){}};
+  document.getElementById('btnMin').onclick=function(){fetch(API+'/minimize',{method:'POST'}).catch(function(){})};
+  document.getElementById('btnPin').onclick=function(){fetch(API+'/pin',{method:'POST'}).catch(function(){})};
+  refresh();setInterval(refresh,3500);
+})();
+</script>
+</body>
+</html>
